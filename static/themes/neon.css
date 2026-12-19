@@ -47,6 +47,7 @@ body[data-theme="neon"] .glass-menu {
 body[data-theme="neon"] h1, 
 body[data-theme="neon"] h2, 
 body[data-theme="neon"] h3 {
+    color: var(--text-primary) !important;
     text-shadow: 0 0 5px rgba(255, 255, 255, 0.3) !important;
 }
 

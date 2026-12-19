@@ -1,0 +1,308 @@
+{{ define "viewer_media" }}
+    <div x-show="mediaPlayerModal.show" x-cloak
+        :class="mediaPlayerModal.minimized 
+            ? (mediaPlayerModal.bubbleMode
+                ? 'media-player-minimized immersive-player-modal fixed ' + ((typeof shareToken !== 'undefined' && shareToken) ? 'bottom-6' : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6') + ' right-4 md:right-6 z-[600] w-14 h-14 rounded-full bg-slate-950/95 border border-purple-500/40 shadow-2xl select-none flex items-center justify-center transition-all duration-300 pointer-events-auto cursor-grab active:cursor-grabbing hover:scale-105 hover:border-purple-500/60 shadow-purple-500/10'
+                : 'media-player-minimized immersive-player-modal fixed ' + ((typeof shareToken !== 'undefined' && shareToken) ? 'bottom-6' : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6') + ' right-4 md:right-6 z-[600] w-[calc(100%-2rem)] max-w-[340px] md:w-[380px] max-h-[calc(100dvh-8rem)] rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-purple-500/30 shadow-2xl select-none flex flex-col overflow-hidden transition-all duration-300 pointer-events-auto hover:border-purple-500/50 hover:shadow-purple-500/10')
+            : 'immersive-player-modal fixed inset-0 z-[600] flex flex-col bg-slate-950/98 backdrop-blur-xl select-none transition-all duration-300'"
+        :style="mediaPlayerModal.minimized && mediaPlayerModal.x !== null ? 'left: ' + mediaPlayerModal.x + 'px; top: ' + mediaPlayerModal.y + 'px; bottom: auto; right: auto;' : ''"
+        x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95"
+        x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+        @keyup.window.escape="mediaPlayerModal.show && !mediaPlayerModal.minimized && closeMediaPlayerModal()">
+
+        <!-- Ambient Glow behind content -->
+        <div x-show="!mediaPlayerModal.minimized" class="absolute inset-0 bg-gradient-to-b from-blue-500/5 via-transparent to-black/40 pointer-events-none"></div>
+
+        <!-- Top Header Panel (Glassmorphism) -->
+        <header x-show="!mediaPlayerModal.minimized || !mediaPlayerModal.bubbleMode"
+            @mousedown="startDrag($event)" @touchstart="startDrag($event)"
+            :class="mediaPlayerModal.minimized ? 'relative z-20 flex items-center justify-between p-3 bg-slate-900/60 backdrop-blur-md border-b border-white/5 shadow-md gap-4 cursor-grab active:cursor-grabbing' : 'relative z-20 flex items-center justify-between p-4 bg-slate-900/40 backdrop-blur-md border-b border-white/5 shadow-lg gap-4'">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                     :class="mediaPlayerModal.isAudio ? 'bg-amber-500/20 text-amber-400' : 'bg-purple-500/20 text-purple-400'">
+                    <i :class="mediaPlayerModal.isAudio ? 'fa-solid fa-music' : 'fa-solid fa-film'"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-white truncate" x-text="mediaPlayerModal.file?.filename"></h3>
+                    <p x-show="!mediaPlayerModal.minimized" class="text-[10px] text-slate-400 font-medium mt-0.5" x-text="formatBytes(mediaPlayerModal.file?.size)"></p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+                <!-- Previous Button (when NOT minimized) -->
+                <button x-show="!mediaPlayerModal.minimized" @click="playPrevTrack()"
+                    class="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors shrink-0"
+                    :title="t('prev_track_tooltip')" :aria-label="t('prev_track_tooltip')">
+                    <i class="fa-solid fa-backward-step"></i>
+                </button>
+                <!-- Next Button (when NOT minimized) -->
+                <button x-show="!mediaPlayerModal.minimized" @click="playNextTrack()"
+                    class="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors shrink-0"
+                    :title="t('next_track_tooltip')" :aria-label="t('next_track_tooltip')">
+                    <i class="fa-solid fa-forward-step"></i>
+                </button>
+                <!-- Playlist Sidebar Toggle Button -->
+                <button @click="mediaPlayerModal.playlistOpen = !mediaPlayerModal.playlistOpen"
+                    class="p-2 rounded-full transition-colors shrink-0"
+                    :class="mediaPlayerModal.playlistOpen ? 'text-amber-400 bg-white/15' : 'text-slate-400 hover:text-white hover:bg-white/10'"
+                    :title="t('playlist_tooltip')" :aria-label="t('playlist_tooltip')">
+                    <i class="fa-solid fa-list"></i>
+                </button>
+
+                <!-- Collapse to Bubble Button (only when minimized) -->
+                <button x-show="mediaPlayerModal.minimized" @click="mediaPlayerModal.bubbleMode = true"
+                    class="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors shrink-0"
+                    :title="t('bubble_mode_tooltip') || 'Bubble Mode'" :aria-label="t('bubble_mode_tooltip') || 'Bubble Mode'">
+                    <i class="fa-regular fa-circle text-xs"></i>
+                </button>
+
+                <!-- Minimize/Restore Button (always visible) -->
+                <button @click="mediaPlayerModal.minimized = !mediaPlayerModal.minimized; if (mediaPlayerModal.minimized) mediaPlayerModal.playlistOpen = false;"
+                    class="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors shrink-0"
+                    :title="mediaPlayerModal.minimized ? t('maximize') : t('minimize')"
+                    :aria-label="mediaPlayerModal.minimized ? t('maximize') : t('minimize')">
+                    <i class="fa-solid" :class="mediaPlayerModal.minimized ? 'fa-expand' : 'fa-compress'"></i>
+                </button>
+
+                <!-- Close Button (always visible in both expanded and minimized modes) -->
+                <button @click="closeMediaPlayerModal()"
+                    class="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-colors shrink-0"
+                    :title="t('close')" :aria-label="t('close')">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Media Player Stage -->
+        <div x-show="!mediaPlayerModal.minimized || !mediaPlayerModal.bubbleMode"
+            :class="mediaPlayerModal.minimized ? 'p-0 flex-none' : 'flex-1 flex items-stretch p-0 relative z-10 overflow-hidden h-[calc(100%-64px)] md:h-[calc(100%-68px)]'">
+            <!-- Left Media Container (flexible, scroll/stretch-friendly) -->
+            <div :class="mediaPlayerModal.minimized ? 'w-full relative' : 'flex-1 relative flex items-center justify-center p-4 min-w-0 overflow-y-auto'">
+                <!-- Resume Playback Prompt -->
+                <div x-show="mediaPlayerModal.resumePrompt?.show && !mediaPlayerModal.bubbleMode" x-cloak
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 -translate-y-2"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 -translate-y-2"
+                     :class="mediaPlayerModal.minimized
+                         ? 'relative z-30 mx-2 mt-2 p-2.5 rounded-xl bg-slate-900/95 backdrop-blur-xl border border-blue-500/30 shadow-xl flex flex-col gap-2'
+                         : 'absolute top-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-blue-500/30 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                        </div>
+                        <p class="text-xs font-semibold text-white leading-snug"
+                           x-text="t('resume_prompt_msg', { time: mediaPlayerModal.resumePrompt?.timeLabel })"></p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" @click="confirmResumePlayback()"
+                            class="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-play text-[10px]"></i>
+                            <span x-text="t('resume_continue')"></span>
+                        </button>
+                        <button type="button" @click="restartFromBeginning()"
+                            class="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span x-text="t('resume_from_start')"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Video Player (16:9 Aspect ratio) -->
+                <div x-show="!mediaPlayerModal.isAudio" 
+                     :class="mediaPlayerModal.minimized ? 'w-full aspect-video rounded-b-2xl overflow-hidden bg-black border-none relative' : 'w-full max-w-5xl aspect-video rounded-2xl overflow-hidden shadow-2xl bg-black border border-white/10 relative'">
+                    <div id="cinema-video-player" class="w-full h-full"></div>
+                </div>
+
+                <!-- Audio Player (Premium Card Glassmorphism) -->
+                <div x-show="mediaPlayerModal.isAudio" 
+                     :class="mediaPlayerModal.minimized ? 'w-full p-4 flex flex-col gap-3 bg-slate-900/40 backdrop-blur-md rounded-b-2xl border-t border-white/5' : 'w-full max-w-md p-6 glass-panel rounded-3xl border border-white/10 shadow-2xl text-center flex flex-col items-center gap-6'">
+                    
+                    <!-- Vinyl & Title info container -->
+                    <div :class="mediaPlayerModal.minimized ? 'flex items-center gap-3 w-full text-left' : 'flex flex-col items-center gap-6 w-full text-center'">
+                        <!-- Spinning CD/Vinyl record or premium artwork -->
+                        <div class="relative rounded-full shadow-2xl border-4 border-slate-800/80 overflow-hidden bg-slate-900 group shrink-0 transition-all duration-300"
+                             :class="mediaPlayerModal.minimized ? 'w-12 h-12 border-2' : 'w-48 h-48'">
+                            <template x-if="mediaPlayerModal.file?.has_thumb">
+                                <img :src="mediaPlayerModal.file?.id ? ((typeof shareToken !== 'undefined' && shareToken) ? '/s/' + shareToken + '/file/' + mediaPlayerModal.file.id + '/thumb' : '/api/files/' + mediaPlayerModal.file.id + '/thumb') : ''"
+                                     class="w-full h-full object-cover animate-[spin_20s_linear_infinite]"
+                                     :style="mediaPlayerModal.isPlaying ? 'animation-play-state: running' : 'animation-play-state: paused'" decoding="async" loading="lazy">
+                            </template>
+                            <template x-if="!mediaPlayerModal.file?.has_thumb">
+                                <div class="w-full h-full flex items-center justify-center bg-slate-950 animate-[spin_20s_linear_infinite]"
+                                     :style="mediaPlayerModal.isPlaying ? 'animation-play-state: running' : 'animation-play-state: paused'">
+                                    <i class="fa-solid fa-compact-disc text-amber-500/80" :class="mediaPlayerModal.minimized ? 'text-2xl' : 'text-8xl'"></i>
+                                </div>
+                            </template>
+                            <!-- Center spindle hole -->
+                            <div class="absolute inset-0 m-auto rounded-full bg-slate-950 border border-slate-900 flex items-center justify-center z-20 transition-all duration-300"
+                                 :class="mediaPlayerModal.minimized ? 'w-3 h-3' : 'w-8 h-8'">
+                                <div class="rounded-full bg-slate-800 transition-all duration-300" :class="mediaPlayerModal.minimized ? 'w-1 h-1' : 'w-2 h-2'"></div>
+                            </div>
+                        </div>
+
+                        <div :class="mediaPlayerModal.minimized ? 'min-w-0 flex-1' : 'w-full'">
+                            <h4 class="font-bold text-white truncate" :class="mediaPlayerModal.minimized ? 'text-xs' : 'text-base'" x-text="mediaPlayerModal.file?.filename"></h4>
+                            <p class="text-slate-400 mt-1" :class="mediaPlayerModal.minimized ? 'text-[10px]' : 'text-xs'" x-text="t('audio_player')"></p>
+                        </div>
+                    </div>
+
+                    <div class="w-full relative z-20 rounded-2xl p-2 bg-slate-950/40 border border-white/5 transition-all duration-300"
+                         :class="mediaPlayerModal.minimized ? 'p-1 rounded-xl' : 'p-2 rounded-2xl'">
+                        <audio id="cinema-audio-player" controls preload="none" class="w-full"></audio>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Sidebar Playlist (Glassmorphism, Scroll-friendly) -->
+            <div x-show="!mediaPlayerModal.minimized && mediaPlayerModal.playlistOpen"
+                 x-transition:enter="transition ease-out duration-300 transform"
+                 x-transition:enter-start="translate-x-full"
+                 x-transition:enter-end="translate-x-0"
+                 x-transition:leave="transition ease-in duration-200 transform"
+                 x-transition:leave-start="translate-x-0"
+                 x-transition:leave-end="translate-x-full"
+                 class="w-[320px] max-w-full shrink-0 border-l border-white/5 bg-slate-950/40 backdrop-blur-md flex flex-col h-full overflow-hidden">
+                <!-- Sidebar Header -->
+                <div class="p-4 border-b border-white/5 flex items-center justify-between gap-2">
+                    <span class="playlist-header-title text-xs font-bold text-white flex items-center gap-2 min-w-0">
+                        <i class="fa-solid fa-circle-play text-amber-500 animate-pulse shrink-0"></i>
+                        <span class="truncate" x-text="t('playlist')"></span>
+                    </span>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button @click="toggleShuffleMode()"
+                            class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors text-[11px]"
+                            :class="mediaPlayerModal.shuffleMode ? 'text-amber-400 bg-white/15' : 'text-slate-400 hover:text-white hover:bg-white/10'"
+                            :title="mediaPlayerModal.shuffleMode ? t('shuffle_on') : t('shuffle_off')">
+                            <i class="fa-solid fa-shuffle"></i>
+                        </button>
+                        <button @click="cycleRepeatMode()"
+                            class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors text-[11px] relative"
+                            :class="mediaPlayerModal.repeatMode === 'off' ? 'text-slate-500 hover:text-white hover:bg-white/10' : 'text-amber-400 bg-white/15'"
+                            :title="mediaPlayerModal.repeatMode === 'one' ? t('repeat_one') : (mediaPlayerModal.repeatMode === 'off' ? t('repeat_off') : t('repeat_all'))">
+                            <i class="fa-solid fa-repeat"></i>
+                            <span x-show="mediaPlayerModal.repeatMode === 'one'" x-cloak
+                                class="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 text-slate-950 text-[8px] font-black leading-none flex items-center justify-center">1</span>
+                        </button>
+                        <span class="text-[10px] text-slate-400 font-semibold bg-white/10 px-2 py-0.5 rounded-full ml-1" x-text="mediaPlayerModal.playlist.length + ' ' + t('files_suffix')"></span>
+                    </div>
+                </div>
+                <!-- Sidebar Playlist Container -->
+                <div class="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar"
+                     x-effect="if (!mediaPlayerModal.minimized && mediaPlayerModal.playlistOpen && mediaPlayerModal.playlistIndex !== -1) {
+                         $nextTick(() => {
+                             const activeEl = $el.querySelector('.bg-white\\/10');
+                             if (activeEl) {
+                                 activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                             }
+                         });
+                     }">
+                    <template x-for="(f, index) in mediaPlayerModal.playlist" :key="f.id">
+                        <button @click="playTrackByIndex(index)"
+                            class="w-full flex items-center gap-3 p-2.5 rounded-xl transition-all text-left text-xs outline-none select-none relative group border border-transparent"
+                            :class="index === mediaPlayerModal.playlistIndex ? 'bg-white/10 text-white font-medium border-white/10 shadow-lg shadow-black/20' : 'text-slate-400 hover:text-white hover:bg-white/5'">
+                            
+                            <!-- Track Icon / Equalizer Wave -->
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/60 border border-white/5 shrink-0 relative overflow-hidden">
+                                <template x-if="index === mediaPlayerModal.playlistIndex && mediaPlayerModal.isPlaying">
+                                    <div class="flex items-end gap-[3px] h-3">
+                                        <div class="w-[3px] bg-amber-400 rounded-full eq-bar animate-eq-wave-1"></div>
+                                        <div class="w-[3px] bg-amber-400 rounded-full eq-bar animate-eq-wave-2"></div>
+                                        <div class="w-[3px] bg-amber-400 rounded-full eq-bar animate-eq-wave-3"></div>
+                                    </div>
+                                </template>
+                                <template x-if="!(index === mediaPlayerModal.playlistIndex && mediaPlayerModal.isPlaying)">
+                                    <i :class="['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'oga', 'aac', 'm4b'].includes(f.filename.split('.').pop().toLowerCase()) ? 'fa-solid fa-music text-amber-500/80' : 'fa-solid fa-film text-purple-500/80'"></i>
+                                </template>
+                            </div>
+
+                            <!-- Track details -->
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-[11px] font-semibold" :class="index === mediaPlayerModal.playlistIndex ? 'text-white' : 'text-slate-300 group-hover:text-white'" x-text="f.filename"></p>
+                                <p class="text-[9px] text-slate-500 mt-0.5" x-text="formatBytes(f.size)"></p>
+                            </div>
+
+                            <!-- Indicator icon -->
+                            <div class="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" :class="index === mediaPlayerModal.playlistIndex ? 'opacity-100 text-amber-400' : 'text-slate-500'">
+                                <i class="fa-solid" :class="index === mediaPlayerModal.playlistIndex ? 'fa-volume-high' : 'fa-play'"></i>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- Compact Playlist for Minimized Player (Miniplayer) -->
+        <div x-show="mediaPlayerModal.minimized && mediaPlayerModal.playlistOpen && !mediaPlayerModal.bubbleMode"
+             class="miniplayer-playlist border-t border-white/5 bg-slate-950/80 backdrop-blur-md flex flex-col max-h-[140px] overflow-y-auto custom-scrollbar shrink-0"
+             x-effect="if (mediaPlayerModal.minimized && mediaPlayerModal.playlistOpen && mediaPlayerModal.playlistIndex !== -1) {
+                 $nextTick(() => {
+                     const activeEl = $el.querySelector('.active-mini-track');
+                     if (activeEl) {
+                         activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                     }
+                 });
+             }">
+            <template x-for="(f, index) in mediaPlayerModal.playlist" :key="f.id">
+                <button @click="playTrackByIndex(index)"
+                    class="miniplayer-playlist-item w-full flex items-center gap-2.5 p-2 transition-all text-left text-[11px] outline-none border-b border-white/5 last:border-b-0"
+                    :class="index === mediaPlayerModal.playlistIndex 
+                        ? 'bg-blue-600/20 text-blue-400 font-bold border-l-2 border-blue-500 active-mini-track' 
+                        : 'text-slate-300 hover:bg-white/5'">
+                    <i class="fa-solid shrink-0" :class="['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'oga', 'aac', 'm4b'].includes(f.filename.split('.').pop().toLowerCase()) ? 'fa-music text-amber-500/80' : 'fa-film text-purple-500/80'"></i>
+                    <span class="truncate flex-1" x-text="f.filename"></span>
+                    <span class="text-[9px] text-slate-500 shrink-0" x-text="formatBytes(f.size)"></span>
+                </button>
+            </template>
+        </div>
+
+        <!-- Floating Bubble Mode UI -->
+        <div x-show="mediaPlayerModal.minimized && mediaPlayerModal.bubbleMode"
+             class="w-full h-full flex items-center justify-center relative cursor-grab active:cursor-grabbing"
+             @click="if (!mediaPlayerModal.isDragging) { mediaPlayerModal.bubbleMode = false; }"
+             @mousedown="startDrag($event)"
+             @touchstart="startDrag($event)">
+             
+             <!-- CD/Vinyl artwork spinning if audio, or film icon if video -->
+             <div class="relative w-12 h-12 rounded-full overflow-hidden border border-white/10 bg-slate-900 flex items-center justify-center shadow-lg transition-transform duration-300 hover:scale-105">
+                 <template x-if="mediaPlayerModal.isAudio">
+                     <!-- Spinning CD -->
+                     <div class="w-full h-full relative flex items-center justify-center">
+                         <template x-if="mediaPlayerModal.file?.has_thumb">
+                             <img :src="mediaPlayerModal.file?.id ? ((typeof shareToken !== 'undefined' && shareToken) ? '/s/' + shareToken + '/file/' + mediaPlayerModal.file.id + '/thumb' : '/api/files/' + mediaPlayerModal.file.id + '/thumb') : ''"
+                                  class="w-full h-full object-cover animate-[spin_20s_linear_infinite]"
+                                  :style="mediaPlayerModal.isPlaying ? 'animation-play-state: running' : 'animation-play-state: paused'" decoding="async" loading="lazy">
+                         </template>
+                         <template x-if="!mediaPlayerModal.file?.has_thumb">
+                             <div class="w-full h-full flex items-center justify-center bg-slate-950 animate-[spin_20s_linear_infinite]"
+                                  :style="mediaPlayerModal.isPlaying ? 'animation-play-state: running' : 'animation-play-state: paused'">
+                                 <i class="fa-solid fa-compact-disc text-amber-500/80 text-xl"></i>
+                             </div>
+                         </template>
+                         <!-- Center spindle hole -->
+                         <div class="absolute inset-0 m-auto w-2 h-2 rounded-full bg-slate-950 border border-slate-900 flex items-center justify-center z-20">
+                             <div class="w-0.5 h-0.5 rounded-full bg-slate-800"></div>
+                         </div>
+                     </div>
+                 </template>
+                 <template x-if="!mediaPlayerModal.isAudio">
+                     <!-- Film / Video Icon -->
+                     <div class="w-full h-full flex items-center justify-center bg-slate-950 relative">
+                         <!-- Pulsing ring if playing -->
+                         <div x-show="mediaPlayerModal.isPlaying" class="absolute inset-0 rounded-full border border-purple-500 animate-ping opacity-60"></div>
+                         <i class="fa-solid fa-film text-purple-500/90 text-lg"></i>
+                     </div>
+                 </template>
+             </div>
+             
+             <!-- Badge/Indicator for playing state -->
+             <div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] border border-slate-950 shadow"
+                  :class="mediaPlayerModal.isPlaying ? 'bg-green-500 animate-pulse' : 'bg-slate-500'">
+                  <i class="fa-solid" :class="mediaPlayerModal.isPlaying ? 'fa-play text-[5px] text-white pl-[1px]' : 'fa-pause text-[5px] text-white'"></i>
+             </div>
+        </div>
+    </div>
+{{ end }}

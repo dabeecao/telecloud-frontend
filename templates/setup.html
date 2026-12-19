@@ -4,19 +4,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport"
-        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
     <title>TeleCloud - Setup Wizard</title>
     <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/favicon.ico" type="image/x-icon">
 
-    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ .version }}">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ or .asset_v .version }}">
 
-    <link rel="stylesheet" href="/static/css/style.min.css?v={{ .version }}">
+    <link rel="stylesheet" href="/static/css/style.min.css?v={{ or .asset_v .version }}">
 
-    <script>window.TELECLOUD_VERSION = '{{ .version }}';</script>
-    <script src="/static/js/common.min.js?v={{ .version }}"></script>
+    <script>window.TELECLOUD_VERSION = '{{ .version }}';
+    window.TELECLOUD_ASSET_VERSION = '{{ or .asset_v .version }}';</script>
+    <script>window.__TC_SETUP__ = { api_id: {{ .api_id }}, api_hash: {{ .api_hash }}, has_default_api: {{ .has_default_api }}, log_group_id: {{ .log_group_id }}, admin_exists: {{ .admin_exists }} };</script>
+    <script src="/static/js/common.min.js?v={{ or .asset_v .version }}"></script>
     <script>TeleCloud.version = '{{ .version }}';</script>
-    <script type="module" src="/static/js/script.min.js?v={{ .version }}"></script>
+    <script type="module" src="/static/js/auth.min.js?v={{ or .asset_v .version }}"></script>
 
 
     <script>
@@ -30,7 +33,7 @@
 <body
     class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 min-h-screen relative flex flex-col transition-colors duration-500"
     data-theme="system"
-    x-data="setupWizard('{{ .api_id }}', '{{ .api_hash }}', {{ .has_default_api }}, '{{ .log_group_id }}', {{ .admin_exists }})">
+    x-data="setupWizard(window.__TC_SETUP__)">
 
     <!-- Loading overlay before translations are loaded -->
     <div x-show="!translationsLoaded" x-transition:leave="transition ease-in duration-500"
@@ -80,25 +83,29 @@
             </div>
         </div>
 
-        <div x-show="toastModal.show" x-cloak
-            class="fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-            x-transition.opacity>
-            <div @click.outside="if(!toastModal.persistent) toastModal.show = false"
-                class="glass-menu w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-modal-in border border-white/20 relative flex flex-col items-center text-center">
-
-                <div class="w-16 h-16 rounded-full flex items-center justify-center mb-4 shadow-inner"
+        <!-- Non-blocking Floating Toast -->
+        <div x-show="toastModal.show" x-cloak role="status" aria-live="polite"
+            class="fixed top-6 right-4 left-4 sm:left-auto sm:right-6 z-[700] pointer-events-none flex justify-center sm:justify-end"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 -translate-y-2 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 -translate-y-2 scale-95">
+            <div class="pointer-events-auto glass-menu w-full max-w-sm rounded-2xl px-4 py-3.5 shadow-2xl border border-white/20 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     :class="toastModal.type === 'error' ? 'bg-red-100 text-red-500 dark:bg-red-500/20' : 'bg-emerald-100 text-emerald-500 dark:bg-emerald-500/20'">
-                    <i class="fa-solid text-3xl" :class="toastModal.type === 'error' ? 'fa-xmark' : 'fa-check'"></i>
+                    <i class="fa-solid text-lg" :class="toastModal.type === 'error' ? 'fa-xmark' : 'fa-check'"></i>
                 </div>
-
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2"
-                    x-text="toastModal.type === 'error' ? t('setup_error') : t('setup_success')"></h3>
-                <p class="text-slate-600 dark:text-slate-300 text-sm mb-2" x-text="toastModal.message"></p>
-
-                <button x-show="!toastModal.persistent" @click="toastModal.show = false"
-                    class="mt-4 w-full py-3 rounded-xl text-white font-medium shadow-lg transition-transform active:scale-95"
-                    :class="toastModal.type === 'error' ? 'bg-red-600 hover:bg-red-500 shadow-red-500/25' : 'bg-blue-600 hover:bg-blue-500 shadow-blue-500/25'">
-                    <span x-text="t('close')"></span>
+                <div class="min-w-0 flex-1 text-left">
+                    <p class="text-xs font-bold uppercase tracking-wide"
+                        :class="toastModal.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'"
+                        x-text="toastModal.type === 'error' ? t('setup_error') : t('setup_success')"></p>
+                    <p class="text-slate-700 dark:text-slate-200 text-sm break-words leading-snug" x-text="toastModal.message"></p>
+                </div>
+                <button x-show="!toastModal.persistent" @click="toastModal.show = false" aria-label="Close"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
+                    <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
         </div>
@@ -478,7 +485,14 @@
 
     <script>
         document.addEventListener('alpine:init', () => {
-            Alpine.data('setupWizard', (initApiId, initApiHash, hasDefaultApi, initLogGroupId, adminExists) => ({
+            Alpine.data('setupWizard', (cfg) => {
+                const initCfg = cfg || {};
+                const initApiId = initCfg.api_id === undefined || initCfg.api_id === null ? '' : String(initCfg.api_id);
+                const initApiHash = initCfg.api_hash || '';
+                const hasDefaultApi = Boolean(initCfg.has_default_api);
+                const initLogGroupId = initCfg.log_group_id === undefined || initCfg.log_group_id === null ? '' : String(initCfg.log_group_id);
+                const adminExists = Boolean(initCfg.admin_exists);
+                return ({
                 step: 1, // 1: API, 2: Auth, 3: LogGroup, 4: Admin, 5: Complete
                 admin_exists: adminExists,
                 authStep: 'phone', // phone, code, password
@@ -959,7 +973,8 @@
                         this.loading = false;
                     }
                 }
-            }));
+            });
+            });
         });
     </script>
 </body>

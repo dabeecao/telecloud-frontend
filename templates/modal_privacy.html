@@ -1,0 +1,64 @@
+{{ define "modal_privacy" }}
+    <!-- ==================== PRIVACY & SECURITY MODAL ==================== -->
+    <div x-show="showPrivacyModal" x-cloak role="dialog" aria-modal="true"
+        class="fixed inset-0 z-[600] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4 overflow-y-auto"
+        x-transition:enter="transition ease-out duration-300"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        @keyup.window.escape="showPrivacyModal = false">
+
+        <div @click.outside="showPrivacyModal = false"
+            class="glass-panel w-full max-w-lg rounded-[2.5rem] p-6 sm:p-8 border border-white/10 shadow-2xl relative flex flex-col gap-6 animate-modal-in max-h-[85dvh] overflow-y-auto custom-scrollbar">
+
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between pb-4 border-b border-slate-200/50 dark:border-slate-700/50">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+                    <i class="fa-solid fa-user-shield text-blue-500"></i>
+                    <span x-text="t('privacy_title')"></span>
+                </h3>
+                <button @click="showPrivacyModal = false" aria-label="Close"
+                    class="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                <div class="space-y-4">
+                    <div class="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 flex gap-3">
+                        <i class="fa-solid fa-code text-blue-500 text-lg mt-0.5 shrink-0"></i>
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_os_title')"></h4>
+                            <p class="text-xs" x-text="t('privacy_os_desc')"></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 flex gap-3">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-500 text-lg mt-0.5 shrink-0"></i>
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_disclaimer_title')"></h4>
+                            <p class="text-xs" x-html="t('privacy_disclaimer_desc')"></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 flex gap-3">
+                        <i class="fa-solid fa-lock text-emerald-500 text-lg mt-0.5 shrink-0"></i>
+                        <div>
+                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_security_title')"></h4>
+                            <p class="text-xs" x-text="t('privacy_security_desc')"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <button @click="showPrivacyModal = false"
+                class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-500/20 transition-all active:scale-95 text-center cursor-pointer"
+                x-text="t('privacy_understand')">
+            </button>
+        </div>
+    </div>
+{{ end }}

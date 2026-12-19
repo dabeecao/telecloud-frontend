@@ -4,18 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport"
-        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
     <title>{{ .filename }} - TeleCloud Share</title>
     <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/favicon.ico" type="image/x-icon">
 
-    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ .version }}">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ or .asset_v .version }}">
 
-    <link rel="stylesheet" href="/static/css/style.min.css?v={{ .version }}">
+    <link rel="stylesheet" href="/static/css/style.min.css?v={{ or .asset_v .version }}">
 
-    <script>window.TELECLOUD_VERSION = '{{ .version }}';</script>
-    <script src="/static/js/common.min.js?v={{ .version }}"></script>
-    <script type="module" src="/static/js/script.min.js?v={{ .version }}"></script>
+    <script>window.TELECLOUD_VERSION = '{{ .version }}';
+    window.TELECLOUD_ASSET_VERSION = '{{ or .asset_v .version }}';</script>
+    <script>window.__TC_SHARE_LOGIN__ = { token: {{ .token }}, filename: {{ .filename }} };</script>
+    <script src="/static/js/common.min.js?v={{ or .asset_v .version }}"></script>
+    <script type="module" src="/static/js/auth.min.js?v={{ or .asset_v .version }}"></script>
 
     <script>
         if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -97,7 +100,7 @@
 
 <body
     class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 h-full relative overflow-hidden flex flex-col transition-colors duration-500"
-    x-data="shareLogin('{{ .token }}', '{{ .filename }}')" x-init="init()">
+    x-data="shareLogin(window.__TC_SHARE_LOGIN__)" x-init="init()">
 
     <!-- Loading overlay - strictly controlled -->
     <div x-show="!ready" x-transition:leave="transition ease-in duration-500" x-transition:leave-start="opacity-100"
@@ -202,7 +205,10 @@
     </div>
 
     <script>
-        function shareLogin(token, filename) {
+        function shareLogin(cfgOrToken, legacyFilename) {
+            const isObj = cfgOrToken && typeof cfgOrToken === 'object';
+            const token = isObj ? (cfgOrToken.token || '') : (cfgOrToken || '');
+            const filename = isObj ? (cfgOrToken.filename || '') : (legacyFilename || '');
             return {
                 token: token,
                 filename: filename,

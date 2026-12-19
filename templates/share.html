@@ -2,22 +2,24 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
     <title>{{ .filename }} - TeleCloud</title>
     <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/favicon.ico" type="image/x-icon">
     
-    <link rel="preload" href="/static/css/tailwind.css?v={{ .version }}" as="style">
-    <link rel="preload" href="/static/css/style.min.css?v={{ .version }}" as="style">
-    <link rel="preload" href="/static/js/common.min.js?v={{ .version }}" as="script">
-    <link rel="modulepreload" href="/static/js/script.min.js?v={{ .version }}">
+    <link rel="preload" href="/static/css/tailwind.css?v={{ or .asset_v .version }}" as="style">
+    <link rel="preload" href="/static/css/style.min.css?v={{ or .asset_v .version }}" as="style">
+    <link rel="preload" href="/static/js/common.min.js?v={{ or .asset_v .version }}" as="script">
+    <link rel="modulepreload" href="/static/js/share.min.js?v={{ or .asset_v .version }}">
 
-    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ .version }}">
-    <link rel="stylesheet" href="/static/css/style.min.css?v={{ .version }}">
-    <script>window.TELECLOUD_VERSION = '{{ .version }}';</script>
-    <script src="/static/js/common.min.js?v={{ .version }}"></script>
+    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ or .asset_v .version }}">
+    <link rel="stylesheet" href="/static/css/style.min.css?v={{ or .asset_v .version }}">
+    <script>window.TELECLOUD_VERSION = '{{ .version }}';
+    window.TELECLOUD_ASSET_VERSION = '{{ or .asset_v .version }}';</script>
+    <script src="/static/js/common.min.js?v={{ or .asset_v .version }}"></script>
     <script>TeleCloud.version = '{{ .version }}';</script>
-    <script type="module" src="/static/js/script.min.js?v={{ .version }}"></script>
+    <script type="module" src="/static/js/share.min.js?v={{ or .asset_v .version }}"></script>
 
 
     <style>
@@ -151,7 +153,7 @@
                 <div id="info-section" class="flex flex-col items-center text-center w-full transition-all duration-500">
                     <div id="file-icon-container" class="w-24 h-24 rounded-[2rem] flex items-center justify-center shadow-inner mb-6 transition-all duration-300 overflow-hidden relative">
                         <template x-if="{{ .has_thumb }}">
-                            <img src="/s/{{ .token }}/thumb" class="w-full h-full object-cover absolute inset-0 z-10" onerror="this.style.display='none'">
+                            <img src="/s/{{ .token }}/thumb" class="w-full h-full object-cover absolute inset-0 z-10" onerror="this.style.display='none'" decoding="async" loading="lazy">
                         </template>
                         <i class="fa-solid fa-file text-5xl relative z-0"></i>
                     </div>
@@ -190,6 +192,36 @@
 
                 <div class="flex flex-col gap-4 w-full min-w-0 justify-center">
                     
+                    <!-- Resume Playback Prompt -->
+                    <div x-show="resumePrompt?.show" x-cloak
+                         x-transition:enter="transition ease-out duration-200"
+                         x-transition:enter-start="opacity-0 -translate-y-2"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-150"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 -translate-y-2"
+                         class="w-full px-4 py-3 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-blue-200 dark:border-blue-500/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                            </div>
+                            <p class="text-xs font-semibold text-slate-800 dark:text-white leading-snug"
+                               x-text="t('resume_prompt_msg', { time: resumePrompt?.timeLabel })"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" @click="confirmResumePlayback()"
+                                class="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-play text-[10px]"></i>
+                                <span x-text="t('resume_continue')"></span>
+                            </button>
+                            <button type="button" @click="restartFromBeginning()"
+                                class="flex-1 sm:flex-none px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                                <span x-text="t('resume_from_start')"></span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div id="media-preview-container" x-show="isMedia && (!tooLarge || bypassWarning)" x-cloak class="w-full mb-2 flex flex-col items-center justify-center rounded-[1.5rem] p-1.5 glass-panel shadow-md transition-all min-h-[200px] relative overflow-hidden">
                         <!-- Loading placeholder behind the image -->
                         <div x-show="((!showTextPreviewPrompt && !textPreviewHtml && (!tooLarge || bypassWarning)) || isPreviewLoading) && !unsupportedMedia" x-cloak class="absolute inset-0 flex flex-col items-center justify-center gap-3 animate-pulse text-slate-300 dark:text-slate-700">
@@ -198,7 +230,8 @@
                         </div>
 
                         <!-- Image/Video/Audio injected here -->
-                        <div x-show="!tooLarge || bypassWarning" id="media-injected-content" class="w-full relative z-10 flex flex-col items-center"></div>
+                        <div x-show="!tooLarge || bypassWarning" id="media-injected-content" class="w-full relative z-10 flex flex-col items-center"
+                            @click="if($event.target.tagName==='IMG' && $event.target.dataset.lightboxSrc) openImageViewer($event.target.dataset.lightboxSrc, $event.target.dataset.lightboxName)"></div>
 
                         <!-- Text Preview Prompt (Reactive) -->
                         <div x-show="showTextPreviewPrompt && (!tooLarge || bypassWarning)" class="p-4 w-full flex flex-col items-center gap-4 animate-fade-in relative z-10">
@@ -346,1050 +379,48 @@
             :class="lightboxLoading ? 'opacity-0 scale-95' : 'opacity-100 scale-100'"
             draggable="false"
             @load="lightboxLoading = false"
-            @click.stop="imageViewer.show = false">
+            @click.stop="imageViewer.show = false" decoding="async">
     </div>
 
-    <div x-show="toastModal.show" x-cloak
-        class="fixed inset-0 z-[300] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-        x-transition.opacity>
-        <div @click.outside="if(!toastModal.persistent) toastModal.show = false"
-            class="glass-menu w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-modal-in border border-white/20 relative flex flex-col items-center text-center">
-
-            <div class="w-16 h-16 rounded-full flex items-center justify-center mb-4 shadow-inner"
+    <!-- Non-blocking Floating Toast -->
+    <div x-show="toastModal.show" x-cloak role="status" aria-live="polite"
+        class="fixed top-20 right-4 left-4 sm:left-auto sm:right-6 z-[700] pointer-events-none flex justify-center sm:justify-end"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 -translate-y-2 scale-95"
+        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+        x-transition:leave-end="opacity-0 -translate-y-2 scale-95">
+        <div class="pointer-events-auto glass-menu w-full max-w-sm rounded-2xl px-4 py-3.5 shadow-2xl border border-white/20 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                 :class="toastModal.type === 'error' ? 'bg-red-100 text-red-500 dark:bg-red-500/20' : 'bg-emerald-100 text-emerald-500 dark:bg-emerald-500/20'">
-                <i class="fa-solid text-3xl" :class="toastModal.type === 'error' ? 'fa-xmark' : 'fa-check'"></i>
+                <i class="fa-solid text-lg" :class="toastModal.type === 'error' ? 'fa-xmark' : 'fa-check'"></i>
             </div>
-
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2"
-                x-text="toastModal.type === 'error' ? t('failure') : t('success')"></h3>
-            <p class="text-slate-600 dark:text-slate-300 text-sm mb-2" x-text="toastModal.message"></p>
-
-            <button x-show="!toastModal.persistent" @click="toastModal.show = false"
-                class="mt-4 w-full py-3 rounded-xl text-white font-medium shadow-lg transition-transform active:scale-95"
-                :class="toastModal.type === 'error' ? 'bg-red-600 hover:bg-red-500 shadow-red-500/25' : 'bg-blue-600 hover:bg-blue-500 shadow-blue-500/25'"
-                x-text="t('close')">
+            <div class="min-w-0 flex-1 text-left">
+                <p class="text-xs font-bold uppercase tracking-wide"
+                    :class="toastModal.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'"
+                    x-text="toastModal.type === 'error' ? t('failure') : t('success')"></p>
+                <p class="text-slate-700 dark:text-slate-200 text-sm break-words leading-snug" x-text="toastModal.message"></p>
+            </div>
+            <button @click="toastModal.show = false" aria-label="Close notification"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
+                <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
     </div>
 
 
     <!-- ==================== COMIC READER MODAL ==================== -->
-    <div x-show="comicViewer.show" x-cloak
-        class="fixed inset-0 z-[600] flex flex-col bg-slate-950/98 backdrop-blur-md select-none"
-        x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95"
-        x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-        @keyup.window.right="comicViewer.scrollMode === 'page' && (comicViewer.direction === 'rtl' ? prevComicPage() : nextComicPage())"
-        @keyup.window.left="comicViewer.scrollMode === 'page' && (comicViewer.direction === 'rtl' ? nextComicPage() : prevComicPage())"
-        @keyup.window.escape="comicViewer.show && closeComicViewer()">
-
-        <!-- Ambient Glow behind content -->
-        <div
-            class="absolute inset-0 bg-gradient-to-b from-purple-500/10 via-transparent to-black/30 pointer-events-none">
-        </div>
-
-        <!-- Top Header Panel (Glassmorphism) -->
-        <header
-            class="relative z-20 flex items-center justify-between p-4 bg-slate-900/40 backdrop-blur-md border-b border-white/5 shadow-lg gap-4">
-            <div class="flex items-center gap-3 min-w-0">
-                <div
-                    class="w-8 h-8 rounded-lg bg-violet-500/20 flex items-center justify-center text-violet-400 shrink-0">
-                    <i class="fa-solid fa-book-open text-sm"></i>
-                </div>
-                <div class="min-w-0">
-                    <h3 class="text-white text-sm sm:text-base font-bold truncate" x-text="comicViewer.file?.filename">
-                    </h3>
-                    <p class="text-slate-400 text-xs mt-0.5" x-text="t('comic_reader')"></p>
-                </div>
-            </div>
-
-            <!-- Page Count and Controls -->
-            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-                <!-- Page counter -->
-                <div x-show="comicViewer.pages.length > 0"
-                    class="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-slate-300 text-xs font-bold font-mono tracking-wider">
-                    <span>
-                        <span class="text-violet-400" x-text="comicViewer.currentPageIndex + 1"></span>
-                        <span class="text-slate-500">/</span>
-                    </span>
-                    <span x-text="comicViewer.pages.length"></span>
-                </div>
-
-                <!-- Desktop-only Inline Controls -->
-                <div class="hidden sm:flex items-center gap-2 sm:gap-4">
-                    <!-- Direction Selector Dropdown -->
-                    <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1"
-                        x-show="comicViewer.scrollMode === 'page'">
-                        <button @click.stop="setComicDirection('ltr')"
-                            class="px-2 py-1 text-[10px] font-bold rounded-lg transition-all"
-                            :class="comicViewer.direction === 'ltr' ? 'bg-violet-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'"
-                            title="Left to Right">
-                            LTR
-                        </button>
-                        <button @click.stop="setComicDirection('rtl')"
-                            class="px-2 py-1 text-[10px] font-bold rounded-lg transition-all"
-                            :class="comicViewer.direction === 'rtl' ? 'bg-violet-500 text-white shadow-sm' : 'text-slate-300 hover:text-white'"
-                            title="Right to Left (Manga)">
-                            RTL
-                        </button>
-                    </div>
-
-                    <!-- View Mode Selector -->
-                    <select @change="setComicViewMode($event.target.value)" :value="comicViewer.viewMode || 'single'"
-                        x-show="comicViewer.scrollMode === 'page'"
-                        class="px-2 py-1.5 text-xs font-bold bg-slate-900 border border-white/10 text-white rounded-xl focus:outline-none cursor-pointer">
-                        <option value="single" x-text="t('comic_view_single') || 'Single'"></option>
-                        <option value="double" x-text="t('comic_view_double') || 'Double'"></option>
-                    </select>
-
-                    <!-- Filter Selector -->
-                    <select @change="setComicFilter($event.target.value)" :value="comicViewer.filter || 'none'"
-                        class="px-2 py-1.5 text-xs font-bold bg-slate-900 border border-white/10 text-white rounded-xl focus:outline-none cursor-pointer">
-                        <option value="none" x-text="t('comic_filter_none') || 'No Filter'"></option>
-                        <option value="eye-care" x-text="t('comic_filter_eyecare') || 'Eye Care'"></option>
-                        <option value="sepia" x-text="t('comic_filter_sepia') || 'Sepia'"></option>
-                        <option value="contrast" x-text="t('comic_filter_contrast') || 'High Contrast'"></option>
-                        <option value="grayscale" x-text="t('comic_filter_grayscale') || 'Grayscale'"></option>
-                    </select>
-
-                    <!-- Scroll Mode Toggle -->
-                    <button
-                        @click.stop="comicViewer.scrollMode = (comicViewer.scrollMode === 'page' ? 'continuous' : 'page')"
-                        class="p-2 text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl transition-all duration-200"
-                        :title="comicViewer.scrollMode === 'page' ? t('scroll_continuous') : t('scroll_page')">
-                        <i class="fa-solid"
-                            :class="comicViewer.scrollMode === 'page' ? 'fa-scroll' : 'fa-file-lines'"></i>
-                    </button>
-
-                    <!-- Auto scroll play/pause (only in continuous scroll mode) -->
-                    <button x-show="comicViewer.scrollMode === 'continuous'" @click.stop="toggleComicAutoScroll()"
-                        class="p-2 border rounded-xl transition-all duration-200"
-                        :class="comicViewer.autoScrollActive ? 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25' : 'text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border-white/10'"
-                        :title="comicViewer.autoScrollActive ? t('comic_auto_scroll_stop') : t('comic_auto_scroll_start')">
-                        <i class="fa-solid text-sm" :class="comicViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                    </button>
-
-                    <!-- Speed controls (only when auto scroll is active) -->
-                    <template x-if="comicViewer.scrollMode === 'continuous' && comicViewer.autoScrollActive">
-                        <div
-                            class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 transition-all duration-200">
-                            <button @click.stop="changeComicAutoScrollSpeed(-1)"
-                                class="p-1 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-all duration-200"
-                                title="Slower">
-                                <i class="fa-solid fa-minus text-[10px]"></i>
-                            </button>
-                            <span class="text-[10px] font-bold font-mono text-slate-300 min-w-[20px] text-center"
-                                x-text="comicViewer.autoScrollSpeed + 'x'"></span>
-                            <button @click.stop="changeComicAutoScrollSpeed(1)"
-                                class="p-1 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-all duration-200"
-                                title="Faster">
-                                <i class="fa-solid fa-plus text-[10px]"></i>
-                            </button>
-                        </div>
-                    </template>
-
-                    <!-- Fit Mode Toggle -->
-                    <button @click.stop="comicViewer.fitMode = (comicViewer.fitMode === 'height' ? 'width' : 'height')"
-                        class="p-2 text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl transition-all duration-200"
-                        :title="comicViewer.fitMode === 'height' ? t('fit_width') : t('fit_height')">
-                        <i class="fa-solid"
-                            :class="comicViewer.fitMode === 'height' ? 'fa-arrows-left-right' : 'fa-arrows-up-down'"></i>
-                    </button>
-                </div>
-
-                <!-- Mobile Settings Toggle -->
-                <button @click.stop="comicViewer.settingsOpen = !comicViewer.settingsOpen"
-                    class="sm:hidden p-2 text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl transition-all duration-200"
-                    :class="comicViewer.settingsOpen ? 'text-violet-400 bg-white/10' : ''" title="Settings">
-                    <i class="fa-solid fa-sliders text-sm"></i>
-                </button>
-
-                <!-- Close Button -->
-                <button @click.stop="closeComicViewer()"
-                    class="p-2 text-slate-400 hover:text-white bg-white/5 hover:bg-red-500 border border-white/10 rounded-xl transition-all duration-200">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-        </header>
-
-        <!-- Collapsible Mobile Settings Toolbar -->
-        <div x-show="comicViewer.settingsOpen" x-collapse
-            class="sm:hidden flex flex-col gap-3 p-4 border-b border-white/5 bg-slate-900/60 backdrop-blur-md transition-all duration-200">
-            
-            <div class="flex flex-wrap items-center justify-between gap-3" x-show="comicViewer.scrollMode === 'page'">
-                <!-- Direction Selector -->
-                <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400 font-bold" x-text="t('comic_direction') || 'Direction'"></span>
-                    <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1">
-                        <button @click.stop="setComicDirection('ltr')"
-                            class="px-2.5 py-1 text-[10px] font-bold rounded-lg transition-all"
-                            :class="comicViewer.direction === 'ltr' ? 'bg-violet-500 text-white shadow-sm' : 'text-slate-300'"
-                            title="Left to Right">
-                            LTR
-                        </button>
-                        <button @click.stop="setComicDirection('rtl')"
-                            class="px-2.5 py-1 text-[10px] font-bold rounded-lg transition-all"
-                            :class="comicViewer.direction === 'rtl' ? 'bg-violet-500 text-white shadow-sm' : 'text-slate-300'"
-                            title="Right to Left">
-                            RTL
-                        </button>
-                    </div>
-                </div>
-
-                <!-- View Mode -->
-                <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400 font-bold" x-text="t('comic_view_mode') || 'View Mode'"></span>
-                    <select @change="setComicViewMode($event.target.value)" :value="comicViewer.viewMode || 'single'"
-                        class="px-2 py-1 text-xs font-bold bg-slate-950 border border-white/10 text-white rounded-lg focus:outline-none cursor-pointer">
-                        <option value="single" x-text="t('comic_view_single') || 'Single'"></option>
-                        <option value="double" x-text="t('comic_view_double') || 'Double'"></option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3">
-                <!-- Filter -->
-                <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400 font-bold" x-text="t('comic_filter') || 'Filter'"></span>
-                    <select @change="setComicFilter($event.target.value)" :value="comicViewer.filter || 'none'"
-                        class="px-2 py-1 text-xs font-bold bg-slate-950 border border-white/10 text-white rounded-lg focus:outline-none cursor-pointer">
-                        <option value="none" x-text="t('comic_filter_none') || 'No Filter'"></option>
-                        <option value="eye-care" x-text="t('comic_filter_eyecare') || 'Eye Care'"></option>
-                        <option value="sepia" x-text="t('comic_filter_sepia') || 'Sepia'"></option>
-                        <option value="contrast" x-text="t('comic_filter_contrast') || 'High Contrast'"></option>
-                        <option value="grayscale" x-text="t('comic_filter_grayscale') || 'Grayscale'"></option>
-                    </select>
-                </div>
-
-                <!-- Action Controls -->
-                <div class="flex items-center gap-2">
-                    <!-- Scroll Mode Toggle -->
-                    <button @click.stop="comicViewer.scrollMode = (comicViewer.scrollMode === 'page' ? 'continuous' : 'page')"
-                        class="p-2 text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl transition-all duration-200"
-                        :title="comicViewer.scrollMode === 'page' ? t('scroll_continuous') : t('scroll_page')">
-                        <i class="fa-solid" :class="comicViewer.scrollMode === 'page' ? 'fa-scroll' : 'fa-file-lines'"></i>
-                    </button>
-
-                    <!-- Auto scroll play/pause -->
-                    <button x-show="comicViewer.scrollMode === 'continuous'" @click.stop="toggleComicAutoScroll()"
-                        class="p-2 border rounded-xl transition-all duration-200"
-                        :class="comicViewer.autoScrollActive ? 'text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25' : 'text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border-white/10'"
-                        :title="comicViewer.autoScrollActive ? t('comic_auto_scroll_stop') : t('comic_auto_scroll_start')">
-                        <i class="fa-solid text-sm" :class="comicViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                    </button>
-
-                    <!-- Fit Mode Toggle -->
-                    <button @click.stop="comicViewer.fitMode = (comicViewer.fitMode === 'height' ? 'width' : 'height')"
-                        class="p-2 text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl transition-all duration-200"
-                        :title="comicViewer.fitMode === 'height' ? t('fit_width') : t('fit_height')">
-                        <i class="fa-solid"
-                            :class="comicViewer.fitMode === 'height' ? 'fa-arrows-left-right' : 'fa-arrows-up-down'"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Main Comic Canvas Area -->
-        <div class="relative flex-1 flex items-center justify-center overflow-auto p-4 hide-scrollbar">
-            <!-- Spinner / Page Loader -->
-            <div x-show="comicViewer.loading || (comicViewer.scrollMode === 'page' && comicViewer.pageLoading)" x-cloak
-                class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 z-10 backdrop-blur-sm">
-                <div class="w-12 h-12 rounded-full border-4 border-violet-500/20 border-t-violet-500 animate-spin">
-                </div>
-                <p class="text-xs text-slate-400 font-bold uppercase tracking-widest" x-text="t('loading')"></p>
-            </div>
-
-            <!-- Page-by-Page View -->
-            <div x-show="comicViewer.scrollMode === 'page'"
-                class="w-full h-full flex items-center justify-center relative select-none"
-                :class="comicViewer.zoomActive ? 'overflow-auto cursor-grab' : 'overflow-hidden'"
-                @touchstart="handleComicTouchStart($event)"
-                @touchend="handleComicTouchEnd($event)">
-
-                <!-- Navigation buttons (Desktop only, absolute float, only when not zoomed) -->
-                <button x-show="!comicViewer.zoomActive"
-                    class="hidden md:flex absolute left-6 top-1/2 -translate-y-1/2 z-20 items-center justify-center w-12 h-12 rounded-full border border-white/10 bg-slate-950/60 hover:bg-violet-600 hover:border-violet-500 text-white shadow-2xl transition-all duration-300 transform hover:scale-110 active:scale-95"
-                    @click.stop="comicViewer.direction === 'rtl' ? nextComicPage() : prevComicPage()"
-                    title="Previous Page">
-                    <i class="fa-solid fa-chevron-left text-lg"></i>
-                </button>
-                <button x-show="!comicViewer.zoomActive"
-                    class="hidden md:flex absolute right-6 top-1/2 -translate-y-1/2 z-20 items-center justify-center w-12 h-12 rounded-full border border-white/10 bg-slate-950/60 hover:bg-violet-600 hover:border-violet-500 text-white shadow-2xl transition-all duration-300 transform hover:scale-110 active:scale-95"
-                    @click.stop="comicViewer.direction === 'rtl' ? prevComicPage() : nextComicPage()"
-                    title="Next Page">
-                    <i class="fa-solid fa-chevron-right text-lg"></i>
-                </button>
-                
-                <!-- Page Images Container -->
-                <div class="flex items-center justify-center gap-2 sm:gap-4 min-h-0 min-w-0 max-w-full max-h-full z-0 transition-transform duration-300"
-                    :class="[
-                        comicViewer.direction === 'rtl' ? 'flex-row-reverse' : 'flex-row',
-                        comicViewer.zoomActive ? 'scale-[2.0] origin-center cursor-grab' : ''
-                    ]">
-                    <template x-for="idx in getComicPagesToRender()" :key="idx">
-                        <img id="comic-viewer-img-file"
-                            class="select-none shadow-2xl rounded-sm transition-all duration-300 object-contain"
-                            :style="'filter: ' + getComicFilterStyle()"
-                            :class="[
-                                comicViewer.fitMode === 'height' ? (comicViewer.viewMode === 'single' ? 'max-h-[82vh] max-w-full' : 'max-h-[82vh] max-w-[48vw]') : (comicViewer.viewMode === 'single' ? 'w-full max-w-3xl' : 'w-[48vw] max-w-xl'),
-                                comicViewer.pageLoading ? 'opacity-0' : 'opacity-100'
-                            ]"
-                            :src="comicViewer.pageUrls[idx]"
-                            alt="Comic Page"
-                            draggable="false"
-                            @dblclick="toggleComicZoom($event)"
-                            @load="comicViewer.pageLoading = false"
-                            @error="comicViewer.pageLoading = false; if (comicViewer.file) showToast(t('err_loading_comic'), 'error')">
-                    </template>
-                </div>
-
-                <!-- Invisible Page zones for pagination (touch friendly, desktop mouse friendly - only when not zoomed) -->
-                <div x-show="!comicViewer.zoomActive" class="absolute inset-y-0 left-0 w-1/4 z-10 cursor-west-resize" 
-                    @click="comicViewer.direction === 'rtl' ? nextComicPage() : prevComicPage()">
-                </div>
-                <div x-show="!comicViewer.zoomActive" class="absolute inset-y-0 right-0 w-1/4 z-10 cursor-east-resize" 
-                    @click="comicViewer.direction === 'rtl' ? prevComicPage() : nextComicPage()">
-                </div>
-            </div>
-
-            <!-- Continuous Scroll View -->
-            <div id="share-comic-continuous-container" x-show="comicViewer.scrollMode === 'continuous'"
-                class="w-full h-full flex flex-col items-center gap-0 overflow-y-auto py-4 z-0 select-none hide-scrollbar">
-                <template x-for="(pageUrl, index) in comicViewer.pageUrls" :key="index">
-                    <div class="comic-page-wrapper flex flex-col items-center w-full relative" :data-index="index"
-                        :class="comicViewer.fitMode === 'height' ? 'max-h-[90vh]' : 'w-full max-w-3xl mx-auto'">
-                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 4'%3E%3C/svg%3E"
-                            :data-src="pageUrl" x-init="registerComicLazyImage($el)"
-                            :style="'filter: ' + getComicFilterStyle()"
-                            class="object-contain max-w-full opacity-0 transition-opacity duration-500"
-                            :class="comicViewer.fitMode === 'height' ? 'max-h-[90vh]' : 'w-full max-w-3xl'"
-                            alt="Comic Page" draggable="false"
-                            @error="if (comicViewer.file) showToast(t('err_loading_comic'), 'error')">
-                    </div>
-                </template>
-            </div>
-        </div>
-    </div>
+    {{ template "viewer_comic" . }}
 
 
     <!-- ==================== EPUB READER MODAL ==================== -->
-    <div x-show="epubViewer.show" x-cloak
-        :style="getEpubThemeStyles()"
-        class="fixed inset-0 z-[600] flex flex-col select-none transition-colors duration-300"
-        x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="opacity-0 scale-95"
-        x-transition:enter-end="opacity-100 scale-100"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100 scale-100"
-        x-transition:leave-end="opacity-0 scale-95"
-        @keyup.window.right="nextEpubPage()"
-        @keyup.window.left="prevEpubPage()"
-        @keydown.window.down="if (epubViewer.show) { $event.preventDefault(); const iframe = document.querySelector('#epub-viewer-area iframe'); if (iframe && iframe.contentWindow) { iframe.contentWindow.scrollBy({ top: 100, behavior: 'smooth' }); } }"
-        @keydown.window.up="if (epubViewer.show) { $event.preventDefault(); const iframe = document.querySelector('#epub-viewer-area iframe'); if (iframe && iframe.contentWindow) { iframe.contentWindow.scrollBy({ top: -100, behavior: 'smooth' }); } }"
-        @keyup.window.escape="epubViewer.show && closeEpubViewer()">
-
-        <style>
-            .epub-btn:hover {
-                background-color: var(--epub-hover-bg) !important;
-            }
-            .epub-toc-btn {
-                color: var(--epub-fg) !important;
-                opacity: 0.85;
-            }
-            .epub-toc-btn:hover {
-                background-color: var(--epub-hover-bg) !important;
-                opacity: 1;
-                border-color: var(--epub-border) !important;
-            }
-        </style>
-
-        <!-- Top Header Panel -->
-        <header :style="'background-color: var(--epub-header-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
-            class="relative z-30 flex items-center justify-between p-4 backdrop-blur-md border-b shadow-sm gap-4">
-            <div class="flex items-center gap-3 min-w-0">
-                <button @click="epubViewer.sidebarOpen = !epubViewer.sidebarOpen"
-                    class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                    :style="'color: var(--epub-fg);'"
-                    title="Table of Contents">
-                    <i class="fa-solid fa-list-ol text-lg"></i>
-                </button>
-                <div class="min-w-0">
-                    <h3 class="text-sm sm:text-base font-bold truncate" :style="'color: var(--epub-fg);'" x-text="epubViewer.file?.filename"></h3>
-                    <p class="text-xs mt-0.5 opacity-70" :style="'color: var(--epub-fg);'" x-text="t('epub_reader')"></p>
-                </div>
-            </div>
-
-            <!-- Reading controls -->
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                <!-- Desktop-only Inline Controls -->
-                <div class="hidden sm:flex items-center gap-2 sm:gap-3">
-                    <!-- Auto scroll play/pause -->
-                    <button @click="toggleEpubAutoScroll()"
-                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                        :class="epubViewer.autoScrollActive ? 'bg-black/5 dark:bg-white/10' : ''"
-                        :style="'color: var(--epub-fg);'"
-                        :title="epubViewer.autoScrollActive ? t('epub_auto_scroll_stop') : t('epub_auto_scroll_start')">
-                        <i class="fa-solid text-sm" :class="epubViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                    </button>
-
-                    <!-- Speed controls (only when auto scroll is active) -->
-                    <template x-if="epubViewer.autoScrollActive">
-                        <div class="flex items-center gap-1 rounded-xl p-1 transition-all duration-200"
-                            :style="'background-color: var(--epub-hover-bg);'">
-                            <button @click="changeEpubAutoScrollSpeed(-1)"
-                                class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
-                                :style="'color: var(--epub-fg);'"
-                                title="Slower">
-                                <i class="fa-solid fa-minus text-[10px]"></i>
-                            </button>
-                            <span class="text-[10px] font-bold font-mono min-w-[20px] text-center" :style="'color: var(--epub-fg);'" x-text="epubViewer.autoScrollSpeed + 'x'"></span>
-                            <button @click="changeEpubAutoScrollSpeed(1)"
-                                class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
-                                :style="'color: var(--epub-fg);'"
-                                title="Faster">
-                                <i class="fa-solid fa-plus text-[10px]"></i>
-                            </button>
-                        </div>
-                    </template>
-
-                    <!-- Font Family Selector -->
-                    <select @change="setEpubFontFamily($event.target.value)" :value="epubViewer.fontFamily || 'sans-serif'"
-                        class="px-2 py-1 text-xs font-bold rounded-lg border focus:outline-none transition-all cursor-pointer mr-1"
-                        :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'">
-                        <option value="sans-serif">Modern</option>
-                        <option value="serif">Classic</option>
-                        <option value="monospace">Mono</option>
-                        <option value="dyslexic">Dyslexic</option>
-                    </select>
-
-                    <!-- Font size decrease -->
-                    <button @click="changeEpubFontSize(-10)"
-                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                        :style="'color: var(--epub-fg);'">
-                        <i class="fa-solid fa-minus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
-                    </button>
-
-                    <!-- Current Font Percentage -->
-                    <span class="text-xs font-semibold font-mono" :style="'color: var(--epub-fg);'" x-text="epubViewer.fontSize + '%'"></span>
-
-                    <!-- Font size increase -->
-                    <button @click="changeEpubFontSize(10)"
-                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                        :style="'color: var(--epub-fg);'">
-                        <i class="fa-solid fa-plus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
-                    </button>
-
-                    <!-- Theme Selector Swatches -->
-                    <div class="flex items-center gap-1.5 border-l pl-3" :style="'border-color: var(--epub-border);'">
-                        <!-- System -->
-                        <button @click="setEpubTheme('system')"
-                            class="w-5.5 h-5.5 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
-                            :class="epubViewer.theme === 'system' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            :style="'background: linear-gradient(135deg, #ffffff 50%, #1e293b 50%); border-color: var(--epub-border);'"
-                            title="System Theme">
-                        </button>
-                        <!-- Light -->
-                        <button @click="setEpubTheme('light')"
-                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95 bg-white"
-                            :class="epubViewer.theme === 'light' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            :style="'border-color: var(--epub-border);'"
-                            title="Light Theme">
-                        </button>
-                        <!-- Cream -->
-                        <button @click="setEpubTheme('cream')"
-                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
-                            :class="epubViewer.theme === 'cream' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            style="background-color: #faf6ee; border-color: #e4d5c3;"
-                            title="Cream Theme">
-                        </button>
-                        <!-- Sepia -->
-                        <button @click="setEpubTheme('sepia')"
-                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
-                            :class="epubViewer.theme === 'sepia' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            style="background-color: #f4ecd8; border-color: #decfa6;"
-                            title="Sepia Theme">
-                        </button>
-                        <!-- Olive -->
-                        <button @click="setEpubTheme('olive')"
-                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
-                            :class="epubViewer.theme === 'olive' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            style="background-color: #e8f5e9; border-color: #c3e6cb;"
-                            title="Olive Theme">
-                        </button>
-                        <!-- Dark -->
-                        <button @click="setEpubTheme('dark')"
-                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
-                            :class="epubViewer.theme === 'dark' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                            style="background-color: #0f172a; border-color: #334155;"
-                            title="Dark Theme">
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Mobile Settings Toggle -->
-                <button @click="epubViewer.settingsOpen = !epubViewer.settingsOpen"
-                    class="sm:hidden p-2 rounded-xl transition-all duration-200 epub-btn"
-                    :class="epubViewer.settingsOpen ? 'bg-black/5 dark:bg-white/10' : ''"
-                    :style="'color: var(--epub-fg);'"
-                    title="Settings">
-                    <i class="fa-solid fa-sliders text-sm"></i>
-                </button>
-
-                <!-- Close Button -->
-                <button @click.stop="closeEpubViewer()"
-                    class="p-2 rounded-xl transition-all duration-200 hover:bg-red-500 hover:text-white"
-                    :style="'color: var(--epub-fg);'">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-        </header>
-
-        <!-- Collapsible Mobile Settings Toolbar -->
-        <div x-show="epubViewer.settingsOpen" x-collapse
-             :style="'background-color: var(--epub-header-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
-             class="sm:hidden flex flex-col gap-3 p-4 border-b transition-all duration-200">
-             <!-- First Row: Font Family and Size -->
-             <div class="flex items-center justify-between gap-3">
-                 <!-- Font Family -->
-                 <select @change="setEpubFontFamily($event.target.value)" :value="epubViewer.fontFamily || 'sans-serif'"
-                     class="px-2 py-1 text-xs font-bold rounded-lg border focus:outline-none transition-all cursor-pointer"
-                     :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'">
-                     <option value="sans-serif">Modern</option>
-                     <option value="serif">Classic</option>
-                     <option value="monospace">Mono</option>
-                     <option value="dyslexic">Dyslexic</option>
-                 </select>
-                 
-                 <!-- Font adjustments -->
-                 <div class="flex items-center gap-2">
-                     <button @click="changeEpubFontSize(-10)"
-                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                         :style="'color: var(--epub-fg);'">
-                         <i class="fa-solid fa-minus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
-                     </button>
-                     <span class="text-xs font-semibold font-mono" :style="'color: var(--epub-fg);'" x-text="epubViewer.fontSize + '%'"></span>
-                     <button @click="changeEpubFontSize(10)"
-                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                         :style="'color: var(--epub-fg);'">
-                         <i class="fa-solid fa-plus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
-                     </button>
-                 </div>
-             </div>
-
-             <!-- Second Row: Themes & Auto Scroll -->
-             <div class="flex items-center justify-between gap-3 border-t pt-3" :style="'border-color: var(--epub-border);'">
-                 <!-- Theme Selector Swatches -->
-                 <div class="flex items-center gap-1.5 flex-wrap">
-                     <button @click="setEpubTheme('system')"
-                         class="w-5.5 h-5.5 rounded-full border flex items-center justify-center transition-all duration-200"
-                         :class="epubViewer.theme === 'system' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         :style="'background: linear-gradient(135deg, #ffffff 50%, #1e293b 50%); border-color: var(--epub-border);'"
-                         title="System">
-                     </button>
-                     <button @click="setEpubTheme('light')"
-                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200 bg-white"
-                         :class="epubViewer.theme === 'light' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         :style="'border-color: var(--epub-border);'"
-                         title="Light">
-                     </button>
-                     <button @click="setEpubTheme('cream')"
-                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
-                         :class="epubViewer.theme === 'cream' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         style="background-color: #faf6ee; border-color: #e4d5c3;"
-                         title="Cream">
-                     </button>
-                     <button @click="setEpubTheme('sepia')"
-                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
-                         :class="epubViewer.theme === 'sepia' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         style="background-color: #f4ecd8; border-color: #decfa6;"
-                         title="Sepia">
-                     </button>
-                     <button @click="setEpubTheme('olive')"
-                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
-                         :class="epubViewer.theme === 'olive' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         style="background-color: #e8f5e9; border-color: #c3e6cb;"
-                         title="Olive">
-                     </button>
-                     <button @click="setEpubTheme('dark')"
-                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
-                         :class="epubViewer.theme === 'dark' ? 'ring-2 ring-blue-500 scale-105' : ''"
-                         style="background-color: #0f172a; border-color: #334155;"
-                         title="Dark">
-                     </button>
-                 </div>
-
-                 <!-- Auto scroll and speed controls -->
-                 <div class="flex items-center gap-2">
-                     <button @click="toggleEpubAutoScroll()"
-                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
-                         :class="epubViewer.autoScrollActive ? 'bg-black/5 dark:bg-white/10' : ''"
-                         :style="'color: var(--epub-fg);'"
-                         :title="epubViewer.autoScrollActive ? t('epub_auto_scroll_stop') : t('epub_auto_scroll_start')">
-                         <i class="fa-solid text-sm" :class="epubViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                     </button>
-
-                     <template x-if="epubViewer.autoScrollActive">
-                         <div class="flex items-center gap-1 rounded-xl p-1 transition-all duration-200"
-                             :style="'background-color: var(--epub-hover-bg);'">
-                             <button @click="changeEpubAutoScrollSpeed(-1)"
-                                 class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
-                                 :style="'color: var(--epub-fg);'"
-                                 title="Slower">
-                                 <i class="fa-solid fa-minus text-[10px]"></i>
-                             </button>
-                             <span class="text-[10px] font-bold font-mono min-w-[20px] text-center" :style="'color: var(--epub-fg);'" x-text="epubViewer.autoScrollSpeed + 'x'"></span>
-                             <button @click="changeEpubAutoScrollSpeed(1)"
-                                 class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
-                                 :style="'color: var(--epub-fg);'"
-                                 title="Faster">
-                                 <i class="fa-solid fa-plus text-[10px]"></i>
-                             </button>
-                         </div>
-                     </template>
-                 </div>
-             </div>
-        </div>
-
-        <!-- Main Container: Sidebar + Ebook Area -->
-        <div class="flex-1 flex min-h-0 relative">
-            
-            <!-- Table of Contents Slide-over Sidebar -->
-            <div x-show="epubViewer.sidebarOpen" x-cloak
-                :style="'background-color: var(--epub-sidebar-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
-                class="absolute inset-y-0 left-0 w-80 max-w-full border-r shadow-2xl z-40 flex flex-col"
-                x-transition:enter="transition ease-out duration-300"
-                x-transition:enter-start="-translate-x-full"
-                x-transition:enter-end="translate-x-0"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="translate-x-0"
-                x-transition:leave-end="-translate-x-full">
-                
-                <div class="p-4 border-b flex justify-between items-center bg-black/5 dark:bg-white/5" :style="'border-color: var(--epub-border);'">
-                    <span class="font-bold text-sm uppercase tracking-wider text-ellipsis overflow-hidden" :style="'color: var(--epub-fg);'" x-text="t('epub_toc') || 'Mục lục'">Mục lục</span>
-                    <button @click="epubViewer.sidebarOpen = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                        <i class="fa-solid fa-xmark text-lg"></i>
-                    </button>
-                </div>
-
-                <div class="flex-1 overflow-y-auto p-2 space-y-1">
-                    <template x-for="item in epubViewer.toc" :key="item.id">
-                        <button @click="navigateToCfi(item.href)"
-                            class="w-full text-left py-2 rounded-xl text-xs sm:text-sm transition-all duration-200 flex items-center justify-between border border-transparent epub-toc-btn"
-                            :class="item.level > 0 ? 'font-normal pr-2.5' : 'font-semibold pr-3'"
-                            :style="'padding-left: ' + (12 + (item.level || 0) * 16) + 'px; border-color: transparent;'">
-                            <span class="truncate pr-2" x-text="item.label"></span>
-                            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 flex-shrink-0"></i>
-                        </button>
-                    </template>
-                </div>
-            </div>
-
-            <!-- Dim Overlay when sidebar is open -->
-            <div x-show="epubViewer.sidebarOpen" @click="epubViewer.sidebarOpen = false" x-cloak
-                class="absolute inset-0 bg-black/30 dark:bg-black/50 z-30 transition-opacity duration-300"></div>
-
-            <!-- Ebook Frame Center View -->
-            <div class="flex-1 flex flex-col items-center justify-center p-4 relative" style="background-color: rgba(0, 0, 0, 0.05);">
-                <!-- Spinner/Loader with Progress -->
-                <div x-show="epubViewer.loading" x-cloak
-                    :style="'background-color: var(--epub-bg); color: var(--epub-fg);'"
-                    class="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
-                    <div class="w-14 h-14 rounded-full border-4 border-emerald-500/20 border-t-emerald-500 animate-spin"></div>
-                    <p class="text-sm font-bold truncate max-w-[80%] text-center" x-text="epubViewer.file?.filename"></p>
-                    <p class="text-xs font-medium animate-pulse text-slate-400" x-text="t('loading')"></p>
-                </div>
-
-                <!-- epub-viewer-area Container -->
-                <div id="epub-viewer-area" 
-                    :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
-                    class="h-full w-full max-w-4xl mx-auto shadow-sm rounded-2xl border p-2 sm:p-6 overflow-hidden"></div>
-            </div>
-        </div>
-
-        <!-- Bottom progress slider -->
-        <footer :style="'background-color: var(--epub-footer-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
-            class="relative z-30 border-t p-3 sm:px-6 flex items-center justify-between gap-4">
-            <button @click="prevEpubChapter()" :disabled="epubViewer.currentChapter <= 0"
-                class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <div class="flex-1 flex items-center gap-3">
-                <div class="flex-1 rounded-full h-2 relative overflow-hidden bg-black/10 dark:bg-white/10">
-                    <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full rounded-full transition-all duration-300"
-                        :style="`width: ${epubViewer.pageProgress}%`"></div>
-                </div>
-                <span class="text-xs font-bold font-mono opacity-80 whitespace-nowrap"
-                    x-text="(epubViewer.currentChapter + 1) + ' / ' + epubViewer.spine.length"></span>
-            </div>
-            <button @click="nextEpubChapter()" :disabled="epubViewer.currentChapter >= epubViewer.spine.length - 1"
-                class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-                <i class="fa-solid fa-chevron-right"></i>
-            </button>
-        </footer>
-    </div>
+    {{ template "viewer_epub" . }}
 
 
     <!-- ==================== PDF READER MODAL ==================== -->
-    <div x-show="pdfViewer.show" x-cloak
-        class="fixed inset-0 z-[600] flex flex-col bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 select-none"
-        x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="opacity-0 scale-95"
-        x-transition:enter-end="opacity-100 scale-100"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100 scale-100"
-        x-transition:leave-end="opacity-0 scale-95"
-        @keyup.window.right="pdfNextPage()"
-        @keyup.window.left="pdfPrevPage()"
-        @keydown.window.down="if (pdfViewer.show) { $event.preventDefault(); if (pdfViewer.scrollMode === 'continuous') { document.getElementById('pdf-continuous-container').scrollBy({ top: 100, behavior: 'smooth' }); } else { pdfNextPage(); } }"
-        @keydown.window.up="if (pdfViewer.show) { $event.preventDefault(); if (pdfViewer.scrollMode === 'continuous') { document.getElementById('pdf-continuous-container').scrollBy({ top: -100, behavior: 'smooth' }); } else { pdfPrevPage(); } }"
-        @keyup.window.escape="pdfViewer.show && closePdfViewer()">
-
-        <!-- Top Header Panel -->
-        <header class="relative z-30 flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700/50 shadow-sm gap-4">
-            <div class="flex items-center gap-3 min-w-0">
-                <button @click="pdfViewer.sidebarOpen = !pdfViewer.sidebarOpen"
-                    class="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                    title="Table of Contents">
-                    <i class="fa-solid fa-list-ol text-lg"></i>
-                </button>
-                <div class="min-w-0">
-                    <h3 class="text-slate-950 dark:text-white text-sm sm:text-base font-bold truncate" x-text="pdfViewer.file?.filename"></h3>
-                    <p class="text-slate-500 dark:text-slate-400 text-xs mt-0.5" x-text="t('pdf_reader')"></p>
-                </div>
-            </div>
-
-            <!-- Reading controls -->
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                <!-- Desktop-only Inline Controls -->
-                <div class="hidden sm:flex items-center gap-2 sm:gap-3">
-                    <!-- Scroll Mode Toggle -->
-                    <button @click.stop="togglePdfScrollMode()"
-                        class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
-                        :class="pdfViewer.scrollMode === 'continuous' ? 'text-violet-600 dark:text-violet-400 bg-slate-100 dark:bg-slate-700' : ''"
-                        :title="pdfViewer.scrollMode === 'page' ? t('scroll_continuous') : t('scroll_page')">
-                        <i class="fa-solid text-sm" :class="pdfViewer.scrollMode === 'page' ? 'fa-scroll' : 'fa-file-lines'"></i>
-                    </button>
-
-                    <!-- Auto scroll play/pause -->
-                    <button @click="togglePdfAutoScroll()"
-                        class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                        :class="pdfViewer.autoScrollActive ? 'text-emerald-600 dark:text-emerald-400 bg-slate-100 dark:bg-slate-700' : 'text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'"
-                        :title="pdfViewer.autoScrollActive ? t('pdf_auto_scroll_stop') : t('pdf_auto_scroll_start')">
-                        <i class="fa-solid text-sm" :class="pdfViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                    </button>
-
-                    <!-- Speed controls (only when auto scroll is active) -->
-                    <template x-if="pdfViewer.autoScrollActive">
-                        <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-700 rounded-xl p-1 transition-all duration-200">
-                            <button @click="changePdfAutoScrollSpeed(-1)"
-                                class="p-1 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-600 rounded-lg transition-all duration-200"
-                                title="Slower">
-                                <i class="fa-solid fa-minus text-[10px]"></i>
-                            </button>
-                            <span class="text-[10px] font-bold font-mono text-slate-600 dark:text-slate-300 min-w-[20px] text-center" x-text="pdfViewer.autoScrollSpeed + 'x'"></span>
-                            <button @click="changePdfAutoScrollSpeed(1)"
-                                class="p-1 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-600 rounded-lg transition-all duration-200"
-                                title="Faster">
-                                <i class="fa-solid fa-plus text-[10px]"></i>
-                            </button>
-                        </div>
-                    </template>
-
-                    <!-- Dark mode invert filter toggle -->
-                    <button @click="pdfViewer.darkModeFilter = !pdfViewer.darkModeFilter; renderPdfPage(pdfViewer.currentPage)"
-                        class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                        :class="pdfViewer.darkModeFilter ? 'text-amber-500 bg-slate-100 dark:bg-slate-700' : 'text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'"
-                        title="Invert Filter (Comfort Reading)">
-                        <i class="fa-solid fa-circle-half-stroke text-sm"></i>
-                    </button>
-
-                    <!-- Zoom Out -->
-                    <button @click="pdfZoomOut()"
-                        class="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200">
-                        <i class="fa-solid fa-minus text-xs"></i>
-                    </button>
-
-                    <!-- Zoom Dropdown/Input Selector -->
-                    <select @change="pdfSetZoom($event.target.value)" :value="pdfViewer.zoom"
-                        class="px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none transition-all cursor-pointer">
-                        <option value="width">Fit Width</option>
-                        <option value="height">Fit Height</option>
-                        <option value="50">50%</option>
-                        <option value="75">75%</option>
-                        <option value="100">100%</option>
-                        <option value="125">125%</option>
-                        <option value="150">150%</option>
-                        <option value="200">200%</option>
-                        <option value="300">300%</option>
-                    </select>
-
-                    <!-- Zoom In -->
-                    <button @click="pdfZoomIn()"
-                        class="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200">
-                        <i class="fa-solid fa-plus text-xs"></i>
-                    </button>
-                </div>
-
-                <!-- Mobile Settings Toggle -->
-                <button @click="pdfViewer.settingsOpen = !pdfViewer.settingsOpen"
-                    class="sm:hidden p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                    :class="pdfViewer.settingsOpen ? 'text-blue-600 bg-slate-100 dark:bg-slate-700' : ''"
-                    title="Settings">
-                    <i class="fa-solid fa-sliders text-sm"></i>
-                </button>
-
-                <!-- Close Button -->
-                <button @click.stop="closePdfViewer()"
-                    class="p-2 text-slate-500 dark:text-slate-400 hover:text-white hover:bg-red-500 dark:hover:bg-red-500 rounded-xl transition-all duration-200">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-        </header>
-
-        <!-- Collapsible Mobile Settings Toolbar -->
-        <div x-show="pdfViewer.settingsOpen" x-collapse
-             class="sm:hidden flex flex-wrap items-center justify-between gap-3 p-3 border-b border-slate-200 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800 transition-all duration-200">
-             <!-- Zoom adjustments -->
-             <div class="flex items-center gap-2">
-                 <button @click="pdfZoomOut()"
-                     class="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200">
-                     <i class="fa-solid fa-minus text-xs"></i>
-                 </button>
-                 <select @change="pdfSetZoom($event.target.value)" :value="pdfViewer.zoom"
-                     class="px-2 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none transition-all cursor-pointer">
-                     <option value="width">Fit Width</option>
-                     <option value="height">Fit Height</option>
-                     <option value="50">50%</option>
-                     <option value="75">75%</option>
-                     <option value="100">100%</option>
-                     <option value="125">125%</option>
-                     <option value="150">150%</option>
-                     <option value="200">200%</option>
-                     <option value="300">300%</option>
-                 </select>
-                 <button @click="pdfZoomIn()"
-                     class="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200">
-                     <i class="fa-solid fa-plus text-xs"></i>
-                 </button>
-             </div>
-
-             <!-- Auto scroll and Invert Filter -->
-             <div class="flex items-center gap-2">
-                 <!-- Dark mode invert filter toggle -->
-                 <button @click="pdfViewer.darkModeFilter = !pdfViewer.darkModeFilter; renderPdfPage(pdfViewer.currentPage)"
-                     class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                     :class="pdfViewer.darkModeFilter ? 'text-amber-500 bg-slate-100 dark:bg-slate-700' : 'text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'"
-                     title="Invert Filter">
-                     <i class="fa-solid fa-circle-half-stroke text-sm"></i>
-                 </button>
-
-                 <!-- Auto scroll play/pause -->
-                 <button @click="togglePdfAutoScroll()"
-                     class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all duration-200"
-                     :class="pdfViewer.autoScrollActive ? 'text-emerald-600 dark:text-emerald-400 bg-slate-100 dark:bg-slate-700' : 'text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'"
-                     :title="pdfViewer.autoScrollActive ? t('pdf_auto_scroll_stop') : t('pdf_auto_scroll_start')">
-                     <i class="fa-solid text-sm" :class="pdfViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
-                 </button>
-
-                 <!-- Speed controls (only when auto scroll is active) -->
-                 <template x-if="pdfViewer.autoScrollActive">
-                     <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-700 rounded-xl p-1 transition-all duration-200">
-                         <button @click="changePdfAutoScrollSpeed(-1)"
-                             class="p-1 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-600 rounded-lg transition-all duration-200"
-                             title="Slower">
-                             <i class="fa-solid fa-minus text-[10px]"></i>
-                         </button>
-                         <span class="text-[10px] font-bold font-mono text-slate-600 dark:text-slate-300 min-w-[20px] text-center" x-text="pdfViewer.autoScrollSpeed + 'x'"></span>
-                         <button @click="changePdfAutoScrollSpeed(1)"
-                             class="p-1 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-600 rounded-lg transition-all duration-200"
-                             title="Faster">
-                             <i class="fa-solid fa-plus text-[10px]"></i>
-                         </button>
-                     </div>
-                 </template>
-             </div>
-        </div>
-
-        <!-- Main Container: Sidebar + PDF Canvas Area -->
-        <div class="flex-1 flex min-h-0 relative">
-            
-            <!-- Table of Contents Slide-over Sidebar -->
-            <div x-show="pdfViewer.sidebarOpen" x-cloak
-                class="absolute inset-y-0 left-0 w-80 max-w-full bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700/50 shadow-2xl z-40 flex flex-col"
-                x-transition:enter="transition ease-out duration-300"
-                x-transition:enter-start="-translate-x-full"
-                x-transition:enter-end="translate-x-0"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="translate-x-0"
-                x-transition:leave-end="-translate-x-full">
-                
-                <div class="p-4 border-b border-slate-200 dark:border-slate-700/50 flex justify-between items-center bg-slate-100/50 dark:bg-slate-800/50">
-                    <span class="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-wider text-ellipsis overflow-hidden" x-text="t('outline') || 'Mục lục'"></span>
-                    <button @click="pdfViewer.sidebarOpen = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                        <i class="fa-solid fa-xmark text-lg"></i>
-                    </button>
-                </div>
-
-                <!-- Outline tree list -->
-                <div class="flex-1 overflow-y-auto p-2 space-y-1">
-                    <template x-if="pdfViewer.toc.length === 0">
-                        <div class="p-4 text-center text-xs text-slate-400" x-text="t('no_outline') || 'Không có mục lục'"></div>
-                    </template>
-                    <template x-for="(item, index) in pdfViewer.toc" :key="index">
-                        <button @click="pdfJumpToPage(item.page)"
-                            class="w-full text-left py-2 rounded-xl hover:bg-white dark:hover:bg-slate-700 text-xs sm:text-sm transition-all duration-200 hover:text-blue-600 dark:hover:text-white flex items-center justify-between border border-transparent hover:border-slate-200 dark:hover:border-slate-600"
-                            :class="item.depth > 0 ? 'text-slate-500 dark:text-slate-400 font-normal pr-2.5' : 'text-slate-700 dark:text-slate-300 font-semibold pr-3'"
-                            :style="'padding-left: ' + (12 + (item.depth || 0) * 16) + 'px'">
-                            <span class="truncate pr-2" x-text="item.title"></span>
-                            <span class="text-[10px] text-slate-400 font-mono" x-show="item.page" x-text="'p. ' + item.page"></span>
-                        </button>
-                    </template>
-                </div>
-            </div>
-
-            <!-- Dim Overlay when sidebar is open -->
-            <div x-show="pdfViewer.sidebarOpen" @click="pdfViewer.sidebarOpen = false" x-cloak
-                class="absolute inset-0 bg-black/30 dark:bg-black/50 z-30 transition-opacity duration-300"></div>
-
-            <!-- PDF Viewer Center Canvas View -->
-            <div class="flex-1 flex flex-col items-center justify-center p-4 relative bg-slate-100/30 dark:bg-slate-950/20">
-                <!-- Spinner/Loader with Progress -->
-                <div x-show="pdfViewer.loading" x-cloak
-                    class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-white dark:bg-slate-900 z-10">
-                    <div class="w-14 h-14 rounded-full border-4 border-red-500/20 border-t-red-500 animate-spin"></div>
-                    <p class="text-sm font-bold text-slate-700 dark:text-slate-200 truncate max-w-[80%] text-center" x-text="pdfViewer.file?.filename"></p>
-                    <p class="text-xs text-slate-400 font-medium animate-pulse" x-text="t('loading')"></p>
-                </div>
-
-                <!-- pdf-viewer-area Container -->
-                <div id="pdf-viewer-area"
-                    :class="[
-                        pdfViewer.scrollMode === 'continuous' ? 'p-0 overflow-hidden' : 'p-2 sm:p-4',
-                        (pdfViewer.zoom !== 'width' && pdfViewer.zoom !== 'height') ? 'overflow-auto block cursor-grab' : 'overflow-hidden flex items-center justify-center'
-                    ]"
-                    class="h-full w-full max-w-4xl mx-auto shadow-sm rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/50 relative">
-                    <!-- Page rendering indicator -->
-                    <div x-show="pdfViewer.pageLoading && pdfViewer.scrollMode === 'page'" x-cloak
-                        class="absolute top-4 right-4 z-20 bg-slate-800/80 backdrop-blur text-white text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-2 shadow font-bold">
-                        <div class="w-3.5 h-3.5 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
-                        <span x-text="t('rendering') || 'Đang vẽ trang...'"></span>
-                    </div>
-
-                    <!-- The canvas itself -->
-                    <canvas x-show="pdfViewer.scrollMode === 'page'" id="pdf-canvas"
-                        @dblclick="togglePdfZoom($event)"
-                        :class="pdfViewer.darkModeFilter ? 'pdf-canvas-invert' : ''"
-                        class="shadow-lg transition-transform duration-200 origin-top"></canvas>
-
-                    <!-- Continuous PDF container -->
-                    <div id="share-pdf-continuous-container" 
-                         x-show="pdfViewer.scrollMode === 'continuous'" 
-                         @scroll.debounce.50ms="trackPdfContinuousScroll($el)"
-                         class="w-full h-full overflow-y-auto flex flex-col items-center gap-6 py-4 hide-scrollbar select-none bg-slate-100/10">
-                        <template x-for="pageNum in pdfViewer.numPages" :key="pageNum">
-                            <div class="pdf-page-wrapper bg-white dark:bg-slate-800 shadow-md rounded-md p-1 flex items-center justify-center relative"
-                                :data-page="pageNum"
-                                x-init="registerPdfLazyPage($el, pageNum)">
-                                <canvas :id="'pdf-canvas-' + pageNum" :class="pdfViewer.darkModeFilter ? 'pdf-canvas-invert' : ''" class="max-w-full origin-top"></canvas>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bottom progress slider -->
-        <footer class="relative z-30 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700/50 p-3 sm:px-6 flex items-center justify-between gap-4">
-            <!-- Prev page -->
-            <button @click="pdfPrevPage()" :disabled="pdfViewer.currentPage <= 1"
-                class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-
-            <!-- Progress bar -->
-            <div class="flex-1 flex items-center gap-3">
-                <div class="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 relative overflow-hidden">
-                    <div class="bg-gradient-to-r from-red-500 to-rose-600 h-full rounded-full transition-all duration-300"
-                        :style="`width: ${pdfViewer.pageProgress}%`"></div>
-                </div>
-                <div class="flex items-center gap-1.5 whitespace-nowrap">
-                    <input type="number" 
-                        :value="pdfViewer.currentPage" 
-                        @change="const p = parseInt($event.target.value, 10); if(p >= 1 && p <= pdfViewer.numPages) { pdfJumpToPage(p); } else { $event.target.value = pdfViewer.currentPage; }"
-                        class="w-12 text-center py-0.5 text-xs font-bold font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-red-500"
-                        min="1" 
-                        :max="pdfViewer.numPages">
-                    <span class="text-xs font-bold font-mono text-slate-500 dark:text-slate-400">/ <span x-text="pdfViewer.numPages"></span></span>
-                </div>
-            </div>
-
-            <!-- Next page -->
-            <button @click="pdfNextPage()" :disabled="pdfViewer.currentPage >= pdfViewer.numPages"
-                class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300">
-                <i class="fa-solid fa-chevron-right"></i>
-            </button>
-        </footer>
-    </div>    <!-- ==================== PRIVACY & SECURITY MODAL ==================== -->
-    <div x-show="showPrivacyModal" x-cloak
-        class="fixed inset-0 z-[600] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4"
-        x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
-        @keyup.window.escape="showPrivacyModal = false">
-        
-        <div @click.outside="showPrivacyModal = false"
-            class="glass-panel w-full max-w-lg rounded-[2.5rem] p-6 sm:p-8 border border-white/10 shadow-2xl relative flex flex-col gap-6 animate-modal-in max-h-[85vh] overflow-y-auto custom-scrollbar">
-            
-            <!-- Modal Header -->
-            <div class="flex items-center justify-between pb-4 border-b border-slate-200/50 dark:border-slate-700/50">
-                <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-                    <i class="fa-solid fa-user-shield text-blue-500"></i>
-                    <span x-text="t('privacy_title')"></span>
-                </h3>
-                <button @click="showPrivacyModal = false" class="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <!-- Modal Content -->
-            <div class="space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                <div class="space-y-4">
-                    <div class="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 flex gap-3">
-                        <i class="fa-solid fa-code text-blue-500 text-lg mt-0.5 shrink-0"></i>
-                        <div>
-                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_os_title')"></h4>
-                            <p class="text-xs" x-text="t('privacy_os_desc')"></p>
-                        </div>
-                    </div>
-
-                    <div class="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 flex gap-3">
-                        <i class="fa-solid fa-triangle-exclamation text-amber-500 text-lg mt-0.5 shrink-0"></i>
-                        <div>
-                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_disclaimer_title')"></h4>
-                            <p class="text-xs" x-html="t('privacy_disclaimer_desc')"></p>
-                        </div>
-                    </div>
-
-                    <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 flex gap-3">
-                        <i class="fa-solid fa-lock text-emerald-500 text-lg mt-0.5 shrink-0"></i>
-                        <div>
-                            <h4 class="font-bold text-slate-800 dark:text-slate-100 mb-1" x-text="t('privacy_security_title')"></h4>
-                            <p class="text-xs" x-text="t('privacy_security_desc')"></p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Modal Footer -->
-            <button @click="showPrivacyModal = false"
-                class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-500/20 transition-all active:scale-95 text-center cursor-pointer"
-                x-text="t('privacy_understand')">
-            </button>
-        </div>
-    </div>
+    {{ template "viewer_pdf" . }}
+    {{ template "modal_privacy" . }}
 
 
 </body>

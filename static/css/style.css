@@ -1,9 +1,7 @@
 /* =========================================
    1. IMPORTS & VARIABLES
    ========================================= */
-@import 'plyr/dist/plyr.css';
 @import '@fortawesome/fontawesome-free/css/all.min.css';
-@import 'prismjs/themes/prism-tomorrow.css';
 @import './nunito.css';
 
 :root {
@@ -363,28 +361,6 @@ body[data-theme] .bg-indigo-600 {
 
 .animate-pulse-soft {
     animation: pulse-soft 3s infinite ease-in-out;
-}
-
-.animate-shimmer {
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    background-size: 200% 100%;
-    animation: shimmer 2s infinite;
-}
-
-.setup-step-enter {
-    animation: step-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes step-in {
-    from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.98);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
 }
 
 .loader-bar {
@@ -998,8 +974,21 @@ body.art-fullscreen-active {
 .media-player-minimized .art-control-pip,
 .media-player-minimized .art-control-subtitle,
 .media-player-minimized .art-control-setting,
-.media-player-minimized .art-control-aspectRatio {
+.media-player-minimized .art-control-aspectRatio,
+.media-player-minimized .art-control-volume {
     display: none !important;
+}
+
+.media-player-minimized .art-bottom {
+    padding: 0 6px !important;
+}
+
+.media-player-minimized .art-control {
+    font-size: 11px !important;
+}
+
+.media-player-minimized .art-control-time {
+    font-size: 10px !important;
 }
 
 /* =========================================
@@ -1181,24 +1170,6 @@ code[class*="language-"] {
     }
 }
 
-.loader-pulse {
-    animation: loader-pulse 2s ease-in-out infinite;
-}
-
-@keyframes loader-pulse {
-
-    0%,
-    100% {
-        opacity: 0.5;
-        transform: scale(1);
-    }
-
-    50% {
-        opacity: 1;
-        transform: scale(1.05);
-    }
-}
-
 /* =========================================
    COMIC READER - Image Loading States
    ========================================= */
@@ -1361,7 +1332,8 @@ img.comic-img-ready {
 
 .immersive-player-modal header h3,
 .immersive-player-modal header h4,
-.immersive-player-modal h4.font-bold {
+.immersive-player-modal h4.font-bold,
+.immersive-player-modal .playlist-header-title {
     color: var(--text-primary) !important;
 }
 
@@ -1511,4 +1483,38 @@ img.comic-img-ready {
 
 .animate-shake {
     animation: shake 0.4s ease-in-out;
+}
+
+/* =========================================
+   Scroll Performance & Reduced Motion
+   ========================================= */
+.tc-file-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
+}
+
+.tc-file-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 210px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .blob-1,
+    .blob-2,
+    .eq-bar,
+    .animate-pulse,
+    .animate-pulse-fast,
+    .animate-bounce,
+    .animate-fade-in-up,
+    .animate-modal-in,
+    .animate-shake {
+        animation: none !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

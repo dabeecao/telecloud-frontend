@@ -5,21 +5,82 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const crypto = require('crypto');
 
 const STATIC_DOWNLOADS = [
-  { url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',        out: 'static/js/pdf.min.js' },
-  { url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', out: 'static/js/pdf.worker.min.js' },
+  {
+    url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    out: 'static/js/pdf.min.js',
+    sha256: '5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946',
+  },
+  {
+    url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+    out: 'static/js/pdf.worker.min.js',
+    sha256: 'feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b',
+  },
 ];
 
-function download(url, dest) {
+function sha256File(filePath) {
   return new Promise((resolve, reject) => {
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    const file = fs.createWriteStream(dest);
+    const hash = crypto.createHash('sha256');
+    fs.createReadStream(filePath)
+      .on('data', chunk => hash.update(chunk))
+      .on('end', () => resolve(hash.digest('hex')))
+      .on('error', reject);
+  });
+}
+
+function cleanStaleChunks() {
+  const jsDir = 'static/js';
+  if (!fs.existsSync(jsDir)) return;
+  let removed = 0;
+  for (const file of fs.readdirSync(jsDir)) {
+    if (/^chunk-.+\.min\.js$/.test(file)) {
+      fs.unlinkSync(path.join(jsDir, file));
+      removed++;
+    }
+  }
+  if (removed > 0) console.log(`  clean  removed ${removed} stale chunk(s)`);
+}
+
+async function download(url, dest, expectedSha256) {
+  if (expectedSha256 && fs.existsSync(dest)) {
+    const actual = await sha256File(dest);
+    if (actual === expectedSha256) {
+      return; // cached locally and verified
+    }
+  }
+
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmpPath = `${dest}.tmp`;
+
+  await new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const file = fs.createWriteStream(tmpPath);
+    const cleanup = err => {
+      file.close(() => {
+        fs.unlink(tmpPath, () => {});
+        reject(err);
+      });
+    };
+
     https.get(url, res => {
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+      if (res.statusCode !== 200) {
+        return cleanup(new Error(`HTTP ${res.statusCode} for ${url}`));
+      }
+      res.on('data', chunk => hash.update(chunk));
       res.pipe(file);
-      file.on('finish', () => file.close(resolve));
-    }).on('error', err => { fs.unlink(dest, () => {}); reject(err); });
+      file.on('finish', () => {
+        file.close(() => {
+          const actual = hash.digest('hex');
+          if (expectedSha256 && actual !== expectedSha256) {
+            fs.unlink(tmpPath, () => {});
+            return reject(new Error(`SHA-256 mismatch for ${url}: expected ${expectedSha256}, got ${actual}`));
+          }
+          fs.rename(tmpPath, dest, err => (err ? reject(err) : resolve()));
+        });
+      });
+    }).on('error', cleanup);
   });
 }
 
@@ -127,7 +188,9 @@ async function main() {
 
   // CSS files
   const cssBuilds = [
-    { in: 'static/css/style.css',   out: 'static/css/style.min.css',   bundle: true  },
+    { in: 'static/css/style.css',                          out: 'static/css/style.min.css', bundle: true },
+    { in: 'node_modules/plyr/dist/plyr.css',               out: 'static/css/plyr.min.css',  bundle: true },
+    { in: 'node_modules/prismjs/themes/prism-tomorrow.css', out: 'static/css/prism.min.css', bundle: true },
   ];
 
   // Theme files — discover at runtime, skip already-minified
@@ -148,10 +211,12 @@ async function main() {
 
   const allBuilds = [...jsBuilds, ...cssBuilds, ...themeBuilds];
 
+  cleanStaleChunks();
+
   const tasks = [
     wrap('tailwind', buildTailwind),
     wrap('locales', () => Promise.resolve(syncAndMinifyLocales())),
-    ...STATIC_DOWNLOADS.map(({ url, out }) => wrap(out, () => download(url, out))),
+    ...STATIC_DOWNLOADS.map(({ url, out, sha256 }) => wrap(out, () => download(url, out, sha256))),
     ...allBuilds.map(({ in: entryPoint, out: outfile, bundle }) =>
       wrap(outfile, () => esbuild.build({
         entryPoints: [entryPoint],
@@ -170,9 +235,9 @@ async function main() {
         logLevel: 'silent',
       }))
     ),
-    // Script splitting build step
-    wrap('static/js/script.min.js', () => esbuild.build({
-      entryPoints: ['static/js/script.js'],
+    // Script splitting build step (3 per-page entries sharing common chunks)
+    wrap('static/js/{script,share,auth}.min.js', () => esbuild.build({
+      entryPoints: ['static/js/script.js', 'static/js/share.js', 'static/js/auth.js'],
       outdir: 'static/js',
       entryNames: '[name].min',
       chunkNames: 'chunk-[hash].min',

@@ -1,0 +1,356 @@
+{{ define "viewer_epub" }}
+    <div x-show="epubViewer.show" x-cloak
+        :style="getEpubThemeStyles()"
+        class="fixed inset-0 z-[600] flex flex-col select-none transition-colors duration-300"
+        x-transition:enter="transition ease-out duration-300"
+        x-transition:enter-start="opacity-0 scale-95"
+        x-transition:enter-end="opacity-100 scale-100"
+        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100 scale-100"
+        x-transition:leave-end="opacity-0 scale-95"
+        @keyup.window.right="nextEpubPage()"
+        @keyup.window.left="prevEpubPage()"
+        @keydown.window.down="if (epubViewer.show) { $event.preventDefault(); const iframe = document.querySelector('#epub-viewer-area iframe'); if (iframe && iframe.contentWindow) { iframe.contentWindow.scrollBy({ top: 100, behavior: 'smooth' }); } }"
+        @keydown.window.up="if (epubViewer.show) { $event.preventDefault(); const iframe = document.querySelector('#epub-viewer-area iframe'); if (iframe && iframe.contentWindow) { iframe.contentWindow.scrollBy({ top: -100, behavior: 'smooth' }); } }"
+        @keyup.window.escape="epubViewer.show && closeEpubViewer()">
+
+        <style>
+            .epub-btn:hover {
+                background-color: var(--epub-hover-bg) !important;
+            }
+            .epub-toc-btn {
+                color: var(--epub-fg) !important;
+                opacity: 0.85;
+            }
+            .epub-toc-btn:hover {
+                background-color: var(--epub-hover-bg) !important;
+                opacity: 1;
+                border-color: var(--epub-border) !important;
+            }
+        </style>
+
+        <!-- Top Header Panel -->
+        <header :style="'background-color: var(--epub-header-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
+            class="relative z-30 flex items-center justify-between p-4 backdrop-blur-md border-b shadow-sm gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <button @click="epubViewer.sidebarOpen = !epubViewer.sidebarOpen"
+                    class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                    :style="'color: var(--epub-fg);'"
+                    title="Table of Contents">
+                    <i class="fa-solid fa-list-ol text-lg"></i>
+                </button>
+                <div class="min-w-0">
+                    <h3 class="text-sm sm:text-base font-bold truncate" :style="'color: var(--epub-fg);'" x-text="epubViewer.file?.filename"></h3>
+                    <p class="text-xs mt-0.5 opacity-70" :style="'color: var(--epub-fg);'" x-text="t('epub_reader')"></p>
+                </div>
+            </div>
+
+            <!-- Reading controls -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- Desktop-only Inline Controls -->
+                <div class="hidden sm:flex items-center gap-2 sm:gap-3">
+                    <!-- Auto scroll play/pause -->
+                    <button @click="toggleEpubAutoScroll()"
+                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                        :class="epubViewer.autoScrollActive ? 'bg-black/5 dark:bg-white/10' : ''"
+                        :style="'color: var(--epub-fg);'"
+                        :title="epubViewer.autoScrollActive ? t('epub_auto_scroll_stop') : t('epub_auto_scroll_start')">
+                        <i class="fa-solid text-sm" :class="epubViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
+                    </button>
+
+                    <!-- Speed controls (only when auto scroll is active) -->
+                    <template x-if="epubViewer.autoScrollActive">
+                        <div class="flex items-center gap-1 rounded-xl p-1 transition-all duration-200"
+                            :style="'background-color: var(--epub-hover-bg);'">
+                            <button @click="changeEpubAutoScrollSpeed(-1)"
+                                class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
+                                :style="'color: var(--epub-fg);'"
+                                title="Slower">
+                                <i class="fa-solid fa-minus text-[10px]"></i>
+                            </button>
+                            <span class="text-[10px] font-bold font-mono min-w-[20px] text-center" :style="'color: var(--epub-fg);'" x-text="epubViewer.autoScrollSpeed + 'x'"></span>
+                            <button @click="changeEpubAutoScrollSpeed(1)"
+                                class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
+                                :style="'color: var(--epub-fg);'"
+                                title="Faster">
+                                <i class="fa-solid fa-plus text-[10px]"></i>
+                            </button>
+                        </div>
+                    </template>
+
+                    <!-- Font Family Selector -->
+                    <select @change="setEpubFontFamily($event.target.value)" :value="epubViewer.fontFamily || 'sans-serif'"
+                        class="px-2 py-1 text-xs font-bold rounded-lg border focus:outline-none transition-all cursor-pointer mr-1"
+                        :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'">
+                        <option value="sans-serif">Modern</option>
+                        <option value="serif">Classic</option>
+                        <option value="monospace">Mono</option>
+                        <option value="dyslexic">Dyslexic</option>
+                    </select>
+
+                    <!-- Font size decrease -->
+                    <button @click="changeEpubFontSize(-10)"
+                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                        :style="'color: var(--epub-fg);'">
+                        <i class="fa-solid fa-minus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
+                    </button>
+
+                    <!-- Current Font Percentage -->
+                    <span class="text-xs font-semibold font-mono" :style="'color: var(--epub-fg);'" x-text="epubViewer.fontSize + '%'"></span>
+
+                    <!-- Font size increase -->
+                    <button @click="changeEpubFontSize(10)"
+                        class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                        :style="'color: var(--epub-fg);'">
+                        <i class="fa-solid fa-plus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
+                    </button>
+
+                    <!-- Theme Selector Swatches -->
+                    <div class="flex items-center gap-1.5 border-l pl-3" :style="'border-color: var(--epub-border);'">
+                        <!-- System -->
+                        <button @click="setEpubTheme('system')"
+                            class="w-5.5 h-5.5 rounded-full border flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
+                            :class="epubViewer.theme === 'system' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            :style="'background: linear-gradient(135deg, #ffffff 50%, #1e293b 50%); border-color: var(--epub-border);'"
+                            title="System Theme">
+                        </button>
+                        <!-- Light -->
+                        <button @click="setEpubTheme('light')"
+                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95 bg-white"
+                            :class="epubViewer.theme === 'light' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            :style="'border-color: var(--epub-border);'"
+                            title="Light Theme">
+                        </button>
+                        <!-- Cream -->
+                        <button @click="setEpubTheme('cream')"
+                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
+                            :class="epubViewer.theme === 'cream' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            style="background-color: #faf6ee; border-color: #e4d5c3;"
+                            title="Cream Theme">
+                        </button>
+                        <!-- Sepia -->
+                        <button @click="setEpubTheme('sepia')"
+                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
+                            :class="epubViewer.theme === 'sepia' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            style="background-color: #f4ecd8; border-color: #decfa6;"
+                            title="Sepia Theme">
+                        </button>
+                        <!-- Olive -->
+                        <button @click="setEpubTheme('olive')"
+                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
+                            :class="epubViewer.theme === 'olive' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            style="background-color: #e8f5e9; border-color: #c3e6cb;"
+                            title="Olive Theme">
+                        </button>
+                        <!-- Dark -->
+                        <button @click="setEpubTheme('dark')"
+                            class="w-5.5 h-5.5 rounded-full border transition-all duration-200 hover:scale-110 active:scale-95"
+                            :class="epubViewer.theme === 'dark' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                            style="background-color: #0f172a; border-color: #334155;"
+                            title="Dark Theme">
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mobile Settings Toggle -->
+                <button @click="epubViewer.settingsOpen = !epubViewer.settingsOpen"
+                    class="sm:hidden p-2 rounded-xl transition-all duration-200 epub-btn"
+                    :class="epubViewer.settingsOpen ? 'bg-black/5 dark:bg-white/10' : ''"
+                    :style="'color: var(--epub-fg);'"
+                    title="Settings">
+                    <i class="fa-solid fa-sliders text-sm"></i>
+                </button>
+
+                <!-- Close Button -->
+                <button @click.stop="closeEpubViewer()"
+                    class="p-2 rounded-xl transition-all duration-200 hover:bg-red-500 hover:text-white"
+                    :style="'color: var(--epub-fg);'">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Collapsible Mobile Settings Toolbar -->
+        <div x-show="epubViewer.settingsOpen" x-collapse
+             :style="'background-color: var(--epub-header-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
+             class="sm:hidden flex flex-col gap-3 p-4 border-b transition-all duration-200">
+             <!-- First Row: Font Family and Size -->
+             <div class="flex items-center justify-between gap-3">
+                 <!-- Font Family -->
+                 <select @change="setEpubFontFamily($event.target.value)" :value="epubViewer.fontFamily || 'sans-serif'"
+                     class="px-2 py-1 text-xs font-bold rounded-lg border focus:outline-none transition-all cursor-pointer"
+                     :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'">
+                     <option value="sans-serif">Modern</option>
+                     <option value="serif">Classic</option>
+                     <option value="monospace">Mono</option>
+                     <option value="dyslexic">Dyslexic</option>
+                 </select>
+                 
+                 <!-- Font adjustments -->
+                 <div class="flex items-center gap-2">
+                     <button @click="changeEpubFontSize(-10)"
+                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                         :style="'color: var(--epub-fg);'">
+                         <i class="fa-solid fa-minus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
+                     </button>
+                     <span class="text-xs font-semibold font-mono" :style="'color: var(--epub-fg);'" x-text="epubViewer.fontSize + '%'"></span>
+                     <button @click="changeEpubFontSize(10)"
+                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                         :style="'color: var(--epub-fg);'">
+                         <i class="fa-solid fa-plus text-xs"></i><span class="ml-1 text-xs font-bold">A</span>
+                     </button>
+                 </div>
+             </div>
+
+             <!-- Second Row: Themes & Auto Scroll -->
+             <div class="flex items-center justify-between gap-3 border-t pt-3" :style="'border-color: var(--epub-border);'">
+                 <!-- Theme Selector Swatches -->
+                 <div class="flex items-center gap-1.5 flex-wrap">
+                     <button @click="setEpubTheme('system')"
+                         class="w-5.5 h-5.5 rounded-full border flex items-center justify-center transition-all duration-200"
+                         :class="epubViewer.theme === 'system' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         :style="'background: linear-gradient(135deg, #ffffff 50%, #1e293b 50%); border-color: var(--epub-border);'"
+                         title="System">
+                     </button>
+                     <button @click="setEpubTheme('light')"
+                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200 bg-white"
+                         :class="epubViewer.theme === 'light' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         :style="'border-color: var(--epub-border);'"
+                         title="Light">
+                     </button>
+                     <button @click="setEpubTheme('cream')"
+                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
+                         :class="epubViewer.theme === 'cream' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         style="background-color: #faf6ee; border-color: #e4d5c3;"
+                         title="Cream">
+                     </button>
+                     <button @click="setEpubTheme('sepia')"
+                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
+                         :class="epubViewer.theme === 'sepia' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         style="background-color: #f4ecd8; border-color: #decfa6;"
+                         title="Sepia">
+                     </button>
+                     <button @click="setEpubTheme('olive')"
+                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
+                         :class="epubViewer.theme === 'olive' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         style="background-color: #e8f5e9; border-color: #c3e6cb;"
+                         title="Olive">
+                     </button>
+                     <button @click="setEpubTheme('dark')"
+                         class="w-5.5 h-5.5 rounded-full border transition-all duration-200"
+                         :class="epubViewer.theme === 'dark' ? 'ring-2 ring-blue-500 scale-105' : ''"
+                         style="background-color: #0f172a; border-color: #334155;"
+                         title="Dark">
+                     </button>
+                 </div>
+
+                 <!-- Auto scroll and speed controls -->
+                 <div class="flex items-center gap-2">
+                     <button @click="toggleEpubAutoScroll()"
+                         class="p-2 rounded-xl transition-all duration-200 epub-btn"
+                         :class="epubViewer.autoScrollActive ? 'bg-black/5 dark:bg-white/10' : ''"
+                         :style="'color: var(--epub-fg);'"
+                         :title="epubViewer.autoScrollActive ? t('epub_auto_scroll_stop') : t('epub_auto_scroll_start')">
+                         <i class="fa-solid text-sm" :class="epubViewer.autoScrollActive ? 'fa-pause' : 'fa-play'"></i>
+                     </button>
+
+                     <template x-if="epubViewer.autoScrollActive">
+                         <div class="flex items-center gap-1 rounded-xl p-1 transition-all duration-200"
+                             :style="'background-color: var(--epub-hover-bg);'">
+                             <button @click="changeEpubAutoScrollSpeed(-1)"
+                                 class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
+                                 :style="'color: var(--epub-fg);'"
+                                 title="Slower">
+                                 <i class="fa-solid fa-minus text-[10px]"></i>
+                             </button>
+                             <span class="text-[10px] font-bold font-mono min-w-[20px] text-center" :style="'color: var(--epub-fg);'" x-text="epubViewer.autoScrollSpeed + 'x'"></span>
+                             <button @click="changeEpubAutoScrollSpeed(1)"
+                                 class="p-1 rounded-lg transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10"
+                                 :style="'color: var(--epub-fg);'"
+                                 title="Faster">
+                                 <i class="fa-solid fa-plus text-[10px]"></i>
+                             </button>
+                         </div>
+                     </template>
+                 </div>
+             </div>
+        </div>
+
+        <!-- Main Container: Sidebar + Ebook Area -->
+        <div class="flex-1 flex min-h-0 relative">
+            
+            <!-- Table of Contents Slide-over Sidebar -->
+            <div x-show="epubViewer.sidebarOpen" x-cloak
+                :style="'background-color: var(--epub-sidebar-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
+                class="absolute inset-y-0 left-0 w-80 max-w-full border-r shadow-2xl z-40 flex flex-col"
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="-translate-x-full"
+                x-transition:enter-end="translate-x-0"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="translate-x-0"
+                x-transition:leave-end="-translate-x-full">
+                
+                <div class="p-4 border-b flex justify-between items-center bg-black/5 dark:bg-white/5" :style="'border-color: var(--epub-border);'">
+                    <span class="font-bold text-sm uppercase tracking-wider text-ellipsis overflow-hidden" :style="'color: var(--epub-fg);'" x-text="t('epub_toc') || 'Mục lục'">Mục lục</span>
+                    <button @click="epubViewer.sidebarOpen = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-2 space-y-1">
+                    <template x-for="item in epubViewer.toc" :key="item.id">
+                        <button @click="navigateToCfi(item.href)"
+                            class="w-full text-left py-2 rounded-xl text-xs sm:text-sm transition-all duration-200 flex items-center justify-between border border-transparent epub-toc-btn"
+                            :class="item.level > 0 ? 'font-normal pr-2.5' : 'font-semibold pr-3'"
+                            :style="'padding-left: ' + (12 + (item.level || 0) * 16) + 'px; border-color: transparent;'">
+                            <span class="truncate pr-2" x-text="item.label"></span>
+                            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 flex-shrink-0"></i>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Dim Overlay when sidebar is open -->
+            <div x-show="epubViewer.sidebarOpen" @click="epubViewer.sidebarOpen = false" x-cloak
+                class="absolute inset-0 bg-black/30 dark:bg-black/50 z-30 transition-opacity duration-300"></div>
+
+            <!-- Ebook Frame Center View -->
+            <div class="flex-1 flex flex-col items-center justify-center p-4 relative" style="background-color: rgba(0, 0, 0, 0.05);">
+                <!-- Spinner/Loader with Progress -->
+                <div x-show="epubViewer.loading" x-cloak
+                    :style="'background-color: var(--epub-bg); color: var(--epub-fg);'"
+                    class="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
+                    <div class="w-14 h-14 rounded-full border-4 border-emerald-500/20 border-t-emerald-500 animate-spin"></div>
+                    <p class="text-sm font-bold truncate max-w-[80%] text-center" x-text="epubViewer.file?.filename"></p>
+                    <p class="text-xs font-medium animate-pulse text-slate-400" x-text="t('loading')"></p>
+                </div>
+
+                <!-- epub-viewer-area Container -->
+                <div id="epub-viewer-area" 
+                    :style="'background-color: var(--epub-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
+                    class="h-full w-full max-w-4xl mx-auto shadow-sm rounded-2xl border p-2 sm:p-6 overflow-hidden"></div>
+            </div>
+        </div>
+
+        <!-- Bottom progress slider -->
+        <footer :style="'background-color: var(--epub-footer-bg); border-color: var(--epub-border); color: var(--epub-fg);'"
+            class="relative z-30 border-t p-3 sm:px-6 flex items-center justify-between gap-4">
+            <button @click="prevEpubChapter()" :disabled="epubViewer.currentChapter <= 0"
+                class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div class="flex-1 flex items-center gap-3">
+                <div class="flex-1 rounded-full h-2 relative overflow-hidden bg-black/10 dark:bg-white/10">
+                    <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full rounded-full transition-all duration-300"
+                        :style="`width: ${epubViewer.pageProgress}%`"></div>
+                </div>
+                <span class="text-xs font-bold font-mono opacity-80 whitespace-nowrap"
+                    x-text="(epubViewer.currentChapter + 1) + ' / ' + epubViewer.spine.length"></span>
+            </div>
+            <button @click="nextEpubChapter()" :disabled="epubViewer.currentChapter >= epubViewer.spine.length - 1"
+                class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </footer>
+    </div>
+{{ end }}

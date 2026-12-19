@@ -4,16 +4,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>TeleCloud - Error</title>
     <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ .version }}">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ or .asset_v .version }}">
 
-    <link rel="stylesheet" href="/static/css/style.min.css?v={{ .version }}">
-    <script>window.TELECLOUD_VERSION = '{{ .version }}';</script>
-    <script src="/static/js/common.min.js?v={{ .version }}"></script>
+    <link rel="stylesheet" href="/static/css/style.min.css?v={{ or .asset_v .version }}">
+    <script>window.TELECLOUD_VERSION = '{{ .version }}';
+    window.TELECLOUD_ASSET_VERSION = '{{ or .asset_v .version }}';</script>
+    <script src="/static/js/common.min.js?v={{ or .asset_v .version }}"></script>
     <script>TeleCloud.version = '{{ .version }}';</script>
-    <script type="module" src="/static/js/script.min.js?v={{ .version }}"></script>
+    <script type="module" src="/static/js/auth.min.js?v={{ or .asset_v .version }}"></script>
 
 </head>
 

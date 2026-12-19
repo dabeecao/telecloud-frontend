@@ -1,0 +1,95 @@
+{{ define "viewer_lightbox" }}
+    <div x-show="imageViewer.show" x-cloak
+        class="fixed inset-0 z-[500] flex items-center justify-center bg-black/95 backdrop-blur-md transition-all duration-300"
+        :class="!lightboxControlsVisible ? 'cursor-none' : 'cursor-zoom-out'"
+        x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+        @keydown.escape.window="imageViewer.show = false" @keydown.left.window="if(imageViewer.show) prevImage()"
+        @keydown.right.window="if(imageViewer.show) nextImage()" @mousemove="resetLightboxControlsTimeout()"
+        @click="resetLightboxControlsTimeout()" @touchstart.passive="resetLightboxControlsTimeout(); handleLightboxTouchStart($event)"
+        @touchend.passive="handleLightboxTouchEnd($event)">
+
+        <!-- Loading Spinner -->
+        <div x-show="lightboxLoading"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/50">
+            <i class="fa-solid fa-circle-notch fa-spin text-4xl"></i>
+            <p class="text-xs font-medium tracking-widest uppercase" x-text="t('loading')"></p>
+        </div>
+
+        <!-- Navigation Buttons -->
+        <template
+            x-if="imageViewer.show && (imageViewer.isSlideshow ? imageViewer.slideshowFiles.length > 1 : imageFiles.length > 1)">
+            <div>
+                <button @click.stop="prevImage()"
+                    class="absolute left-4 top-1/2 -translate-y-1/2 z-10 p-4 rounded-full bg-white-pure-10 hover:bg-white-pure-20 text-white transition-all duration-300 backdrop-blur-sm shadow-lg hover:scale-105 active:scale-95 cursor-pointer"
+                    :class="!lightboxControlsVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'">
+                    <i class="fa-solid fa-chevron-left text-2xl"></i>
+                </button>
+                <button @click.stop="nextImage()"
+                    class="absolute right-4 top-1/2 -translate-y-1/2 z-10 p-4 rounded-full bg-white-pure-10 hover:bg-white-pure-20 text-white transition-all duration-300 backdrop-blur-sm shadow-lg hover:scale-105 active:scale-95 cursor-pointer"
+                    :class="!lightboxControlsVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'">
+                    <i class="fa-solid fa-chevron-right text-2xl"></i>
+                </button>
+            </div>
+        </template>
+
+        <!-- Close button -->
+        <button @click="imageViewer.show = false"
+            class="absolute top-4 right-4 z-10 p-3 rounded-full bg-white-pure-10 hover:bg-white-pure-20 text-white transition-all duration-300 backdrop-blur-sm shadow-lg cursor-pointer"
+            :class="!lightboxControlsVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'">
+            <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+
+        <!-- Filename -->
+        <div class="absolute top-4 left-4 right-16 z-10 pointer-events-none transition-all duration-300"
+            :class="!lightboxControlsVisible ? 'opacity-0' : 'opacity-100'">
+            <p class="text-white/70 text-sm font-medium truncate drop-shadow" x-text="imageViewer.filename"></p>
+        </div>
+
+        <!-- Download button -->
+        <a :href="imageViewer.src" download :title="t('download')"
+            class="absolute bottom-4 right-4 z-10 p-3 rounded-full bg-white-pure-10 hover:bg-white-pure-20 text-white transition-all duration-300 backdrop-blur-sm shadow-lg cursor-pointer"
+            :class="!lightboxControlsVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'">
+            <i class="fa-solid fa-download text-lg"></i>
+        </a>
+
+        <!-- Slideshow Controls -->
+        <template x-if="imageViewer.show && imageViewer.isSlideshow">
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center flex-nowrap whitespace-nowrap gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 shadow-lg text-white transition-all duration-300"
+                @click.stop :class="!lightboxControlsVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'">
+                <button @click.stop="toggleSlideshow()"
+                    class="p-2 hover:bg-white-pure-10 rounded-full transition-colors flex-shrink-0"
+                    :title="imageViewer.slideshowInterval ? t('pause') : t('play')">
+                    <i class="fa-solid text-sm" :class="imageViewer.slideshowInterval ? 'fa-pause' : 'fa-play'"></i>
+                </button>
+                <div class="h-4 w-px bg-white/25 flex-shrink-0"></div>
+                <span class="text-xs text-white/70 font-mono whitespace-nowrap flex-shrink-0"
+                    x-text="`${imageViewer.slideshowIndex + 1} / ${imageViewer.slideshowFiles.length}`"></span>
+                <div class="h-4 w-px bg-white/25 flex-shrink-0"></div>
+                <button @click.stop="
+                    const speeds = [5000, 8000, 10000, 15000];
+                    const i = speeds.indexOf(imageViewer.slideshowSpeed);
+                    imageViewer.slideshowSpeed = speeds[(i + 1) % speeds.length];
+                    if (imageViewer.slideshowInterval) startSlideshow();
+                " class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white-pure-10 hover:bg-white-pure-20 transition-colors text-xs font-mono text-white/90 flex-shrink-0"
+                    :title="t('slideshow_speed')">
+                    <i class="fa-solid fa-gauge-simple-high text-[10px] text-white/60"></i>
+                    <span
+                        x-text="imageViewer.slideshowSpeed >= 1000 ? (imageViewer.slideshowSpeed / 1000) + 's' : imageViewer.slideshowSpeed + 'ms'"></span>
+                </button>
+            </div>
+        </template>
+
+        <!-- Image -->
+        <img :src="imageViewer.src" :alt="imageViewer.filename"
+            class="max-w-[95vw] max-h-[95vh] object-contain rounded-xl shadow-2xl select-none transition-all duration-500 ease-out transform"
+            :class="[
+                lightboxLoading ? 
+                    (imageViewer.transitionDirection === 'next' ? 'opacity-0 translate-x-12 scale-95' : 'opacity-0 -translate-x-12 scale-95') : 
+                    'opacity-100 translate-x-0',
+                imageViewer.isSlideshow ? 'scale-100 cursor-default' : (lightboxZoomed ? 'scale-[1.8] cursor-zoom-out' : 'scale-100 cursor-zoom-in')
+            ]" draggable="false" @load="onLightboxImageLoad()"
+            @click.stop="if (!imageViewer.isSlideshow) lightboxZoomed = !lightboxZoomed" decoding="async">
+    </div>
+{{ end }}
